@@ -68,7 +68,7 @@ export default function GoGame({
   function showStamp(id: number, text: string, color: string) {
     if (!animationsEnabled()) return
     setStamp({ id, text, color })
-    setTimeout(() => setStamp(s => (s?.id === id ? null : s)), 1700)
+    setTimeout(() => setStamp(s => (s?.id === id ? null : s)), 2300)
   }
 
   useEffect(preloadCards, [])
@@ -133,7 +133,7 @@ export default function GoGame({
   // Let the last move land before the cards are shown.
   const resultKey = view.result ? `${view.id}:${view.handNo}` : null
   const bigMoment = (view.result?.out.length ?? 0) > 0
-  const revealMs = isThrown(view.result) ? THROW_MS + 2100 : bigMoment ? 2200 : 1600
+  const revealMs = isThrown(view.result) ? THROW_MS + 2100 : bigMoment ? 2800 : 2200
   useEffect(() => {
     if (!resultKey) return
     const t = setTimeout(() => setRevealed(resultKey), animationsEnabled() ? revealMs : 700)

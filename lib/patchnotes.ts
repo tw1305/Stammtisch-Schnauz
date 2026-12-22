@@ -19,13 +19,14 @@ export const PATCH_NOTES: PatchNote[] = [
   {
     version: '2.1.0',
     date: '2026-12-22',
-    title: 'Schnauz Go (Prototyp)',
+    title: 'Schnauz Go (Prototyp) und Weihnachtstisch',
     changes: [
+      { type: 'neu', text: 'Weihnachtlicher Tisch 🎄: Gespielt wird jetzt auf einer verschneiten Lichtung mit Christbaum, Hütte und Laternen.' },
       { type: 'neu', text: 'Schnauz Go 🌐, der kommende Online-Modus, als Prototyp: Schnauz direkt in der App spielen, vorerst nur im Testmodus und gegen 1 bis 7 Bots. Du findest ihn im Testmodus auf der Seite „Spiel“.' },
       { type: 'neu', text: 'Mit unseren Regeln: drei Leben und Schwimmen, der Geber wählt aus zwei Kartenstapeln, einmal schieben pro Blatt, Klopfen ab dem zweiten Umlauf, Schnauz, Feuer und die kleine Straße. Raus ist raus: Wiederbeleben gibt es online nicht.' },
-      { type: 'neu', text: 'Gespielt wird mit unserem echten Schafkopfblatt: alle 32 Karten und die Rückseite sind eingescannt, ein kleines Schild nennt Farbe und Wert.' },
+      { type: 'neu', text: 'Gespielt wird mit unserem echten Schafkopfblatt: alle 32 Karten und die Rückseite sind eingescannt.' },
       { type: 'neu', text: 'Wer Schnauz oder Feuer hat, wirft seine Karten wie am echten Tisch offen in die Mitte.' },
-      { type: 'neu', text: 'Eine große Ansage zeigt jeden Zug: wer schiebt, klopft oder tauscht und welche Karten dabei wandern. Jede Aktion hat ihre eigene Farbe.' },
+      { type: 'neu', text: 'Eine große Ansage zeigt jeden Zug: wer schiebt, klopft oder tauscht. Jede Aktion hat ihre eigene Farbe. Welche Karten getauscht wurden, muss man sich selbst merken.' },
       { type: 'neu', text: '30 Sekunden pro Zug mit gut sichtbarer Uhr am eigenen Profilbild und nach jedem Blatt eine Übersicht mit allen Karten und Punkten.' },
       { type: 'neu', text: 'Testpanel 🧪 am Schnauz-Go-Tisch: Stärke und Tempo der Bots, die Runde automatisch zu Ende spielen und zwölf vorbereitete Situationen wie Feuer, Gleichstand oder ein voller Tisch.' },
     ],

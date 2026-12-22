@@ -9,7 +9,7 @@ import { ERROR_TEXT } from '@/lib/go/text'
 import type { RoundView } from '@/lib/go/view'
 import { Lives } from './GoTable'
 import { MOVE_COLOR, isThrown, type Move } from './moves'
-import PlayingCard, { CARD_RADIUS, CARD_RATIO, CardTag } from './PlayingCard'
+import PlayingCard, { CARD_RADIUS, CARD_RATIO } from './PlayingCard'
 import { clockColor, useSeconds } from './useSeconds'
 
 export type Pick = { hand: number | null; mid: number | null; move: 'swapAll' | 'shove' | 'knock' | 'stay' | null; hint: string | null }
@@ -25,12 +25,12 @@ type Props = {
   onSkip?: () => void
 }
 
-const CARD_W = 'min(27vw, 118px, 16dvh - 30px)'
+const CARD_W = 'min(27vw, 122px, 16dvh - 28px)'
 const CARD_H = `calc(${CARD_W} * ${CARD_RATIO})`
 const CARD_BOX: React.CSSProperties = { width: CARD_W, height: CARD_H, borderRadius: CARD_RADIUS }
 const BUTTON_H = 'clamp(42px, 6.6dvh, 58px)'
 /** Same height in every phase, so the table above never jumps. */
-export const HAND_HEIGHT = `calc(${CARD_H} + 2 * ${BUTTON_H} + 122px)`
+export const HAND_HEIGHT = `calc(${CARD_H} + 2 * ${BUTTON_H} + 114px)`
 
 /** My time left as a big number, right beside my portrait. */
 function MyClock({ deadline }: { deadline: number }) {
@@ -38,7 +38,7 @@ function MyClock({ deadline }: { deadline: number }) {
   if (left === null) return null
   return (
     <span
-      className={`flex h-9 min-w-[62px] items-center justify-center rounded-full px-3 text-xl font-black leading-none tabular-nums text-white shadow ${left <= 10 ? 'go-hurry' : ''}`}
+      className={`flex h-9 min-w-[58px] items-center justify-center rounded-full px-3 text-xl font-black leading-none tabular-nums text-white shadow ${left <= 10 ? 'go-hurry' : ''}`}
       style={{ background: clockColor(left) }}
       role="timer"
       aria-label={`Noch ${left} Sekunden`}
@@ -68,13 +68,19 @@ function ClockBar({ deadline }: { deadline: number | null }) {
 function StatusRow({ text, mine, value, lives, deadline }: { text: string; mine: boolean; value: string | null; lives?: React.ReactNode; deadline: number | null }) {
   return (
     <>
-      {/* My portrait belongs to the table (GoTable) and hangs into the free space on the left. */}
-      <div className="flex items-center gap-2 pr-1" style={{ height: MY_AVATAR + 8, paddingLeft: MY_AVATAR + 29 }}>
-        {deadline && <MyClock deadline={deadline} />}
-        <p className={`min-w-0 flex-1 truncate font-extrabold ${mine ? 'text-lg text-[#1E7A35]' : 'text-base text-[#5F5746]'}`} role="status">{text}</p>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          {value && <p className="text-xs leading-none text-[#5F5746]">Wert <span className="text-xl font-extrabold leading-none text-[#23201A]">{value}</span></p>}
-          {lives}
+      {/* My portrait belongs to the table (GoTable) and hangs into the gap in the middle. */}
+      <div className="flex items-center" style={{ height: MY_AVATAR + 8, gap: MY_AVATAR + 32 }}>
+        <p className={`min-w-0 flex-1 text-center font-extrabold leading-tight ${mine ? 'text-lg text-[#1E7A35]' : 'line-clamp-2 text-[15px] text-[#5F5746]'}`} role="status">{text}</p>
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+          {deadline && <MyClock deadline={deadline} />}
+          <div className="flex flex-col items-center gap-1">
+            {value && (
+              <p className="whitespace-nowrap text-xs leading-none text-[#5F5746]">
+                {/^\d/.test(value) && 'Wert '}<span className={`font-extrabold leading-none text-[#23201A] ${/^\d/.test(value) ? 'text-xl' : 'text-base'}`}>{value}</span>
+              </p>
+            )}
+            {lives}
+          </div>
         </div>
       </div>
       <ClockBar deadline={deadline} />
@@ -105,7 +111,7 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, onSkip }: P
 
   if (me.out) {
     return (
-      <div className="px-4 py-4 text-center">
+      <div className="px-4 pb-4 text-center" style={{ paddingTop: MY_AVATAR + 4 }}>
         <p className="font-[family-name:var(--font-display)] text-xl font-bold text-[#23201A]">Du bist raus 🪦</p>
         <p className="text-sm text-[#7C7461] mt-1">
           {mover ? `${nameOf(mover)} ist dran.` : 'Schau den anderen zu, bis die Runde fertig ist.'}
@@ -131,11 +137,10 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, onSkip }: P
               {seen.map((c, i) => (
                 <div key={c} className="go-flip-in relative drop-shadow-md" style={{ ...CARD_BOX, animationDelay: `${i * 70}ms` }}>
                   <PlayingCard card={c} />
-                  <CardTag card={c} width={CARD_W} />
                 </div>
               ))}
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2">
               <button onClick={() => onAct({ type: 'keep' })} className="rounded-2xl bg-[#2E6B3A] px-2 text-base font-bold text-white shadow-md" style={{ height: BUTTON_H }}>Behalten</button>
               <button onClick={() => onAct({ type: 'lay' })} className="rounded-2xl bg-[#A35A00] px-2 text-base font-bold text-white shadow-md" style={{ height: BUTTON_H }}>In die Mitte legen</button>
             </div>
@@ -225,14 +230,14 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, onSkip }: P
                   boxShadow: on ? '0 0 0 4px #F0B400, 0 8px 14px rgba(0,0,0,0.35)' : '0 2px 6px rgba(0,0,0,0.35)',
                 }}
               >
-                <span key={c} className="relative block w-full h-full go-card-in"><PlayingCard card={c} /><CardTag card={c} width={CARD_W} /></span>
+                <span key={c} className="relative block w-full h-full go-card-in"><PlayingCard card={c} /></span>
               </button>
             )
           })}
         </div>
       </div>
 
-      <div className="mt-5 flex gap-2">
+      <div className="mt-3 flex gap-2">
         {chip('swapAll', 'Alle tauschen')}
         {view.knockedBy ? chip('stay', 'Behalten') : [chip('shove', 'Schieben'), chip('knock', 'Klopfen')]}
       </div>

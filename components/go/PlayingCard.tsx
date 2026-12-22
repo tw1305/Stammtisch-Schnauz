@@ -71,22 +71,6 @@ export function SuitIcon({ suit, size = 14 }: { suit: Suit; size?: number }) {
   )
 }
 
-/** Readable name plate on the lower edge of a card; the drawing itself stays as it is. */
-export function CardTag({ card, width }: { card: Card; width: number | string }) {
-  const suit = suitOf(card)
-  const rank = rankOf(card)
-  return (
-    <span
-      aria-hidden="true"
-      className="pointer-events-none absolute left-1/2 bottom-0 z-10 flex -translate-x-1/2 translate-y-[45%] items-center justify-center rounded-full border-2 bg-white font-extrabold leading-none shadow-md"
-      style={{ borderColor: INK[suit], color: INK[suit], gap: `calc(${typeof width === 'number' ? `${width}px` : width} * 0.05)`, fontSize: `calc(${typeof width === 'number' ? `${width}px` : width} * 0.2)`, padding: '0.16em 0.5em' }}
-    >
-      <svg viewBox="0 0 24 24" style={{ width: '1.05em', height: '1.05em' }}><SuitSign suit={suit} /></svg>
-      {rank}
-    </span>
-  )
-}
-
 /** One card of our deck, or the back when `card` is null. Fills its box (see CARD_RATIO). */
 export default function PlayingCard({ card, mini = false }: { card: Card | null; mini?: boolean }) {
   if (card && mini) {

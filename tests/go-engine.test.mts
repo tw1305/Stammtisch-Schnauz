@@ -398,9 +398,10 @@ test('Tischplan: Karten in der Mitte liegen frei zwischen den Spielern', () => {
       const half = { x: cardW * 1.58, y: (cardW * 724) / 420 / 2 }
       assert.equal(l.seats.length, n)
       assert.ok(cardW >= 44 && x - half.x >= 0 && x + half.x <= w && y + half.y <= h, `${w}×${h}, ${n} Spieler: Karte ${cardW}`)
+      assert.ok(l.seats[0].y > y + half.y, 'Ich sitze vor den Karten')
       for (const s of l.seats.slice(1)) {
-        assert.ok(s.x > 0 && s.x < w && s.y - l.avatar / 2 >= l.bannerH + 8 && s.y + l.avatar / 2 <= h, `${w}×${h}, ${n} Spieler: Platz außerhalb`)
-        const apart = Math.abs(s.x - x) >= half.x + l.avatar / 2 - 1 || Math.abs(s.y - y) >= half.y + l.avatar / 2 + (l.beside ? 0 : 34 - l.overlap)
+        assert.ok(s.x > 0 && s.x < w && s.y - l.avatar / 2 >= l.bannerH + 5 && s.y + l.avatar / 2 <= h, `${w}×${h}, ${n} Spieler: Platz außerhalb`)
+        const apart = Math.abs(s.x - x) >= half.x + Math.max(l.avatar, l.plateW) / 2 - 1 || Math.abs(s.y - y) >= half.y + l.avatar / 2 + 34 - l.overlap
         assert.ok(apart, `${w}×${h}, ${n} Spieler: Karten verdecken einen Spieler`)
       }
     }

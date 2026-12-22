@@ -114,7 +114,7 @@ export function useLocalGo() {
       delay = Math.max(0, round.deadline! - Date.now()) + 50
       run = r => applyTimeout(r, ctx())
     } else {
-      const think = autoplay ? 60 : turbo ? 220 : 2000 + cryptoRandomInt(1000)
+      const think = autoplay ? 60 : turbo ? 220 : 3000 + cryptoRandomInt(1000)
       // A little longer after the moments everybody should notice.
       const last = round.log.at(-1)?.type
       const pause = autoplay || turbo ? 0 : last === 'knock' || last === 'newMiddle' ? 1300 : last === 'deal' ? 700 : 0

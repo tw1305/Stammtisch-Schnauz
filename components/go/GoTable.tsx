@@ -5,7 +5,7 @@ import PlayerAvatar from '@/components/ui/PlayerAvatar'
 import { PlayerEffect, type GameEffect } from '@/components/ui/GameEffects'
 import { FinalDuel, NoobSign, RainCloud, type NoobSignState } from '@/components/ui/RoundEffects'
 import { ACTIVE_BG } from '@/lib/table-scene'
-import { MY_AVATAR, layoutGo } from '@/lib/go/table-layout'
+import { layoutGo } from '@/lib/go/table-layout'
 import { AWAY_TURN_MS, START_LIVES, TURN_MS } from '@/lib/go/rules'
 import { cardName } from '@/lib/go/cards'
 import { toMove } from '@/lib/go/engine'
@@ -14,7 +14,7 @@ import type { PlayerView, RoundView } from '@/lib/go/view'
 import type { Player } from '@/types/database'
 import ActionBanner from './ActionBanner'
 import { MOVE_COLOR, MOVE_SHORT, isMove, isThrown, type MoveEvent } from './moves'
-import PlayingCard, { CARD_RADIUS, CARD_RATIO, CardTag } from './PlayingCard'
+import PlayingCard, { CARD_RADIUS, CARD_RATIO } from './PlayingCard'
 import Showdown from './Showdown'
 
 export type Stamp = { id: number; text: string; color: string }
@@ -129,19 +129,17 @@ export default function GoTable({
   const n = view.players.length
   const mine = Math.max(0, view.players.findIndex(p => p.id === view.me))
   const layout = box.w > 0 ? layoutGo(box.w, box.h, n, CARD_RATIO) : null
-  const sizeOf = (id: string) => (id === view.me ? MY_AVATAR : (layout?.avatar ?? 0))
+  const sizeOf = (id: string) => ((id === view.me ? layout?.myAvatar : layout?.avatar) ?? 0)
   const mover = toMove(view)
   // Everybody sees themselves at the front, the others follow clockwise around the table.
   const px = (i: number) => layout!.seats[(i - mine + n) % n]
   const active = view.players.map((p, i) => ({ p, i })).filter(x => !x.p.out)
   const cardW = layout?.middle.cardW ?? 0
 
-  // Every player's last move of this hand, and the cards the latest one put into the middle.
+  // Every player's last move of this hand. Which cards it moved is for everybody to remember.
   const moves = new Map<string, MoveEvent>()
   for (const e of view.log) if (isMove(e)) moves.set(e.player, e)
   const latest = view.log.findLast(e => e.type !== 'handEnd' && e.type !== 'roundEnd')
-  const fresh = latest?.type === 'swapOne' ? [latest.middleIndex] : latest?.type === 'swapAll' || latest?.type === 'newMiddle' ? [0, 1, 2] : []
-  const freshColor = latest?.type === 'swapAll' ? '#4DB2FF' : latest?.type === 'newMiddle' ? '#FFB13D' : '#55E07A'
   const thrown = isThrown(view.result)
 
   return (
@@ -192,11 +190,10 @@ export default function GoTable({
                   transform: picked ? 'translateY(-10%) scale(1.08)' : undefined,
                   boxShadow: picked
                     ? '0 0 0 4px #FFD24A, 0 8px 16px rgba(0,0,0,0.5)'
-                    : card && fresh.includes(i) ? `0 0 0 3px ${freshColor}, 0 0 16px 4px ${freshColor}, 0 3px 7px rgba(0,0,0,0.45)`
                     : card ? '0 3px 7px rgba(0,0,0,0.45)' : 'inset 0 0 0 1.5px rgba(255,244,214,0.35)',
                 }}
               >
-                {card && <span key={card} className="relative block w-full h-full go-card-in"><PlayingCard card={card} /><CardTag card={card} width={cardW} /></span>}
+                {card && <span key={card} className="relative block w-full h-full go-card-in"><PlayingCard card={card} /></span>}
               </button>
             )
           })}
@@ -239,7 +236,7 @@ export default function GoTable({
         return (
           <div
             key={p.id}
-            className={`absolute flex items-center ${layout.beside && p.id !== view.me ? '' : 'flex-col'}`}
+            className="absolute flex flex-col items-center"
             style={{ left: pos.x, top: pos.y - avatar / 2, translate: '-50% 0', zIndex: fx.length ? 40 : acted || isMover ? 20 : 12 }}
           >
             <div className="relative shrink-0 rounded-full" data-go={`seat-${p.id}`} style={acted ? { boxShadow: `0 0 0 4px ${MOVE_COLOR[move.type]}, 0 0 0 6px #fff, 0 0 22px 8px ${MOVE_COLOR[move.type]}` } : undefined}>
@@ -255,7 +252,7 @@ export default function GoTable({
                   className={`${acted ? 'go-move' : ''} absolute z-30 whitespace-nowrap rounded-full border-2 border-white px-2 py-[3px] font-extrabold leading-none text-white shadow-md ${n >= 7 ? 'text-[10px]' : 'text-xs'}`}
                   style={{
                     background: MOVE_COLOR[move.type], bottom: '84%',
-                    ...(edge === 'right' ? { right: -4 } : edge === 'left' ? { left: -4 } : { left: '50%', translate: '-50% 0' }),
+                    ...(edge === 'right' ? { right: 0, transformOrigin: 'right' } : edge === 'left' ? { left: 0, transformOrigin: 'left' } : { left: '50%', translate: '-50% 0' }),
                   }}
                 >
                   {MOVE_SHORT[move.type]}
@@ -273,17 +270,17 @@ export default function GoTable({
               ))}
             </div>
             {p.id !== view.me && <div
-              className={`relative z-10 ${n >= 7 ? 'px-1' : 'px-1.5'} py-[3px] rounded-lg border shadow-sm flex flex-col items-center gap-[3px] ${
+              className={`relative z-10 ${layout.plateW < 80 ? 'px-1' : 'px-1.5'} py-[3px] rounded-lg border shadow-sm flex flex-col items-center gap-[3px] ${
                 p.out ? 'bg-[#F0E8D6] border-[#E4D9BF] opacity-70' : isMover ? 'bg-[#FFF6D6] border-[#D9A72E]' : 'bg-[#FFFDF7] border-[#E4D9BF]'
               }`}
-              style={{ maxWidth: layout.plateW, [layout.beside ? 'marginLeft' : 'marginTop']: -layout.overlap }}
+              style={{ maxWidth: layout.plateW, marginTop: -layout.overlap }}
             >
               <span className={`text-[11px] font-semibold leading-none truncate max-w-full ${p.out ? 'line-through text-[#7C7461]' : 'text-[#23201A]'}`}>
                 {name}
               </span>
               <span className="flex items-center gap-1">
                 <Lives p={p} size={n >= 7 ? 7 : 8} />
-                {bots.has(p.id) && p.lives > 0 && (n >= 7
+                {bots.has(p.id) && p.lives > 0 && (layout.plateW < 80
                   ? <span className="text-[10px] leading-none" role="img" aria-label="Bot">🤖</span>
                   : <span className="rounded bg-[#5B3F99] px-1 text-[8px] font-bold leading-[11px] text-white">Bot</span>)}
               </span>

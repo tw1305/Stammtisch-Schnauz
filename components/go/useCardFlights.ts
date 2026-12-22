@@ -8,7 +8,8 @@ import type { GoEvent } from '@/lib/go/engine'
 type Spot = { x: number; y: number; w: number }
 export type Flight = { id: number; card: Card | null; from: Spot; to: Spot; delay: number }
 
-export const FLIGHT_MS = 800
+/** Slow enough to follow with the eye; globals.css (go-card-in) waits just as long. */
+export const FLIGHT_MS = 1400
 let nextId = 0
 
 /**
@@ -41,8 +42,8 @@ export function useCardFlights(root: React.RefObject<HTMLElement | null>, me: st
       go(e.gave, seat(e.player, own), mid)
     } else if (e.type === 'swapAll') {
       for (let i = 0; i < 3; i++) {
-        if (!throwing.includes(e.player)) go(e.took[i], spot(`mid-${i}`), seat(e.player, i), i * 40)
-        go(e.gave[i], seat(e.player, i), spot(`mid-${i}`), i * 40)
+        if (!throwing.includes(e.player)) go(e.took[i], spot(`mid-${i}`), seat(e.player, i), i * 90)
+        go(e.gave[i], seat(e.player, i), spot(`mid-${i}`), i * 90)
       }
     } else if (e.type === 'deal') {
       const from = spot(`seat-${e.dealer}`)

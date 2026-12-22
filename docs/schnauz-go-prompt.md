@@ -109,7 +109,7 @@ Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, Supabase, Vercel. Kei
 | `lib/game-logic.ts` | `calculateBalances` für den Saldo |
 | `lib/stats.ts`, `lib/milestones.ts`, `lib/effects.ts` | Statistik, Meilensteine, Effekte; alles aus den Runden abgeleitet |
 | `app/(app)/spiel/page.tsx` | Aufbau der Spielseite, Einsatzstufen `STAKE_OPTIONS`, bildschirmhohes Layout |
-| `components/ui/GameTable.tsx` | Waldtisch `/table-season4.webp`, vermessene Sitze `ACTIVE_SEATS`, `layoutActive()` |
+| `components/ui/GameTable.tsx` | Waldtisch (`ACTIVE_BG` in `lib/table-scene.ts`, zurzeit `/table-season4-winter.webp`), vermessene Sitze `ACTIVE_SEATS`, `layoutActive()` |
 | `components/ui/RoundResultModal.tsx`, `GameEffects.tsx`, `RoundEffects.tsx`, `lib/feedback.ts` | Siegerbildschirm, Animationen, Sounds |
 | `lib/supabase/client.ts`, `lib/supabase/testdb.ts` | Testmodus: lokale Datenbank im Browser, Realtime abgeschaltet |
 
@@ -183,9 +183,9 @@ Alle `go_`-Tabellen: RLS an, keine Policy, zusätzlich `REVOKE ALL` für `anon` 
   - Die Mitte liegt auf der vorderen Hälfte der Holzplatte, die Bierflaschen stehen hinten. Der Gewinn-Zähler braucht dafür einen anderen Platz.
   - Pro Spieler sichtbar: Profilbild, Name, Leben, „schwimmt“, Geber, wer dran ist (mit Countdown), geklopft, geschoben, abwesend, ausgeschieden.
 - **Eigene Hand:** groß am unteren Rand mit aktuellem Punktwert. Tauschen: Handkarte antippen, Mittelkarte antippen, bestätigen. Dazu „Alle tauschen“, „Schieben“, „Klopfen“. Unerlaubtes ist ausgegraut und erklärt sich beim Antippen.
-- **Karten:** Bilder unseres eigenen bayerischen Schafkopfblatts samt Rückseite, vom User gescannt, zugeschnitten mit `scripts/cut-cards.mjs` nach `public/cards/`. Die Zeichnung bleibt unverändert; ein Schildchen am unteren Rand nennt Farbe und Wert. Die gezeichneten Minikarten gibt es nur noch in Übersichten.
-- **Tischaufbau:** Die Mitspieler sitzen im Bogen oben, die Karten der Mitte liegen darunter über die volle Breite, das eigene Profilbild mit Uhr steht direkt über den eigenen Karten (`lib/go/table-layout.ts`).
-- **Aktionen im Fokus:** Eine Ansage oben am Tisch nennt den letzten Zug (wer, was, welche Karten) und bleibt bis zum nächsten stehen. Jede Zugart hat eine feste Farbe, gleich auf Knopf, Ansage und Schild am Platz (`components/go/moves.tsx`).
+- **Karten:** Bilder unseres eigenen bayerischen Schafkopfblatts samt Rückseite, vom User gescannt, zugeschnitten mit `scripts/cut-cards.mjs` nach `public/cards/`. Sie werden ohne Zusatzschild gezeigt. Die gezeichneten Minikarten gibt es nur noch in Übersichten.
+- **Tischaufbau:** Alle sitzen rund um den Tisch auf den Baumstümpfen, ich vorne in der Mitte direkt über meinen Karten. Die Karten der Mitte sind so groß, wie es die Spieler ringsum zulassen (`lib/go/table-layout.ts`).
+- **Aktionen im Fokus:** Eine Ansage oben am Tisch nennt den letzten Zug (wer und was) und bleibt bis zum nächsten stehen. Welche Karten getauscht wurden, wird weder angesagt noch markiert: Man sieht sie nur wandern und muss selbst aufpassen. Jede Zugart hat eine feste Farbe, gleich auf Knopf, Ansage und Schild am Platz (`components/go/moves.tsx`).
 - **Schnauz und Feuer** werden nicht auf die Hand genommen: Der Spieler wirft alle drei Karten offen in die Mitte, für alle sofort sichtbar.
 - **Wortwahl:** „Kartenstapel“, nicht „Päckchen“.
 - **Animationen:** austeilen, tauschen, schieben, klopfen (Holzklopfen), aufdecken, Leben verlieren. Vorhandene Effekte weiterverwenden: Feuer, Grabstein beim Ausscheiden, Finale-Duell, Siegerbildschirm mit Song und Münzregen. Die Schalter für Animationen, Sound und Vibration gelten auch hier.

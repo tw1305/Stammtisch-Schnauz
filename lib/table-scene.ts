@@ -4,30 +4,31 @@
  * (GameTable) and Schnauz Go (GoTable). New image → measure again here only.
  */
 
-/** Scene shown while a round is played (Season 4: autumn forest at golden hour). */
-export const ACTIVE_BG = '/table-season4.webp'
+/** Scene shown while a round is played (Season 4: snowy clearing at Christmas).
+ *  The autumn picture from before is still in public/table-season4.webp; its stumps sit about 1 % lower. */
+export const ACTIVE_BG = '/table-season4-winter.webp'
 
 // Exact seat centers (% of the image) measured off the 10 tree-stump tops in
-// table-season4.webp (1024×1536, native 2:3). Ordered clockwise starting at the
+// table-season4-winter.webp (1024×1536, native 2:3). Ordered clockwise starting at the
 // back-centre stump. For fewer players we sample this list evenly by index so the
 // used seats stay spread around the table instead of clustering on one side.
 export const ACTIVE_SEATS: { left: number; top: number }[] = [
-  { left: 50.5, top: 42.0 }, // back, top-center
-  { left: 71.1, top: 44.9 }, // back-right
-  { left: 85.9, top: 53.1 }, // right
-  { left: 86.9, top: 65.8 }, // right, lower
-  { left: 72.3, top: 76.2 }, // front-right
-  { left: 48.8, top: 79.8 }, // front, bottom-center
-  { left: 26.4, top: 74.9 }, // front-left
-  { left: 12.7, top: 64.8 }, // left, lower
-  { left: 14.4, top: 52.7 }, // left
-  { left: 29.1, top: 45.2 }, // back-left
+  { left: 50.5, top: 40.8 }, // back, top-center
+  { left: 71.5, top: 43.9 }, // back-right
+  { left: 85.9, top: 51.2 }, // right
+  { left: 87.4, top: 63.8 }, // right, lower
+  { left: 73.8, top: 74.2 }, // front-right
+  { left: 49.1, top: 79.2 }, // front, bottom-center
+  { left: 26.2, top: 73.6 }, // front-left
+  { left: 12.7, top: 63.5 }, // left, lower
+  { left: 14.4, top: 51.2 }, // left
+  { left: 29.1, top: 43.9 }, // back-left
 ]
 
 // Fallback for the rare session with more players than drawn seats (11+): grows an
 // ellipse (fitted to the same 10 seats) outward into the surrounding clearing,
 // clamped so nobody drifts into the treeline or off the image.
-export const ACTIVE_TABLE = { cx: 49.8, cy: 60.9, rx: 37.1, ry: 18.9 }
+export const ACTIVE_TABLE = { cx: 49.8, cy: 60.0, rx: 37.1, ry: 19.2 }
 export const ACTIVE_BOUNDS = { left: [4, 96] as [number, number], top: [40, 86] as [number, number] }
 
 export function activeScaleFor(count: number): number {
@@ -55,7 +56,7 @@ export const REF_WIDTH = 343
 /** Part of the scene image that must stay visible (the rest may be cropped). */
 const VIS_X = 0.95 // crop at most 2.5 % per side, so the outer stumps keep room for their tokens
 const VIS_Y = 0.6 // keeps the band around the stumps (≈ 31–91 % of the height)
-const SEAT_CENTER_Y = 0.61 // vertical centre of the stump ring in the image
+const SEAT_CENTER_Y = 0.6 // vertical centre of the stump ring in the image
 const PLATE_H = 36 // name plate height (px at scale 1) below the avatar
 
 export type ActiveLayout = {

@@ -4,10 +4,10 @@ import { useLayoutEffect, useRef } from 'react'
 import { animationsEnabled, reducedMotion } from '@/lib/feedback'
 import type { Card } from '@/lib/go/cards'
 import type { RoundView } from '@/lib/go/view'
-import PlayingCard, { CARD_RATIO, CardTag } from './PlayingCard'
+import PlayingCard, { CARD_RATIO } from './PlayingCard'
 
 /** Time until all three cards lie in the middle. */
-export const THROW_MS = 1500
+export const THROW_MS = 2000
 
 /** One card thrown from the seat, the hand or its place in the middle onto the table. */
 function ThrownCard({ card, from, index, width }: { card: Card; from: string[]; index: number; width: number }) {
@@ -31,14 +31,13 @@ function ThrownCard({ card, from, index, width }: { card: Card; from: string[]; 
         { transform: `${rest} scale(0.95)`, opacity: 1, offset: 0.88 },
         { transform: `${rest} scale(1)`, opacity: 1 },
       ],
-      { duration: 800, delay: 250 + index * 220, easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)', fill: 'backwards' }
+      { duration: 1100, delay: 250 + index * 300, easing: 'cubic-bezier(0.3, 0.6, 0.4, 1)', fill: 'backwards' }
     )
     return () => anim.cancel()
   }, [source, angle, rest, index])
   return (
     <div ref={ref} className="absolute inset-0 drop-shadow-[0_8px_10px_rgba(0,0,0,0.55)]" style={{ transform: rest }}>
       <PlayingCard card={card} />
-      <CardTag card={card} width={width} />
     </div>
   )
 }
@@ -73,7 +72,7 @@ export default function Showdown({ view, nameOf, cardWidth }: { view: RoundView;
       <span
         className="go-stamp absolute top-full whitespace-nowrap font-[family-name:var(--font-display)] font-black leading-none text-white"
         style={{
-          fontSize: cardWidth * 0.52, marginTop: cardWidth * (several ? 0.1 : 0.24), animationDelay: `${THROW_MS - 250}ms`,
+          fontSize: cardWidth * 0.52, marginTop: cardWidth * (several ? 0.1 : 0.14), animationDelay: `${THROW_MS - 250}ms`,
           textShadow: `0 0 14px ${r.reason === 'feuer' ? '#FF5A00' : '#D99A00'}, 0 0 4px #000, 0 3px 0 ${r.reason === 'feuer' ? '#8E1B00' : '#6B4600'}`,
         }}
       >
