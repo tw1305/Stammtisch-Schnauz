@@ -17,6 +17,17 @@ export type PatchNote = {
 
 export const PATCH_NOTES: PatchNote[] = [
   {
+    version: '2.1.0',
+    date: '2026-12-22',
+    title: 'Schnauz Go (Prototyp)',
+    changes: [
+      { type: 'neu', text: 'Schnauz Go 🌐, der kommende Online-Modus, als Prototyp: Schnauz direkt in der App spielen, vorerst nur im Testmodus und gegen 1 bis 7 Bots. Du findest ihn im Testmodus auf der Seite „Spiel“.' },
+      { type: 'neu', text: 'Mit unseren Regeln: drei Leben und Schwimmen, der Geber wählt aus zwei Päckchen, einmal schieben pro Blatt, Klopfen ab dem zweiten Umlauf, Schnauz, Feuer und die kleine Straße. Raus ist raus: Wiederbeleben gibt es online nicht.' },
+      { type: 'neu', text: 'Bayerische Karten am Waldtisch, 30 Sekunden pro Zug und nach jedem Blatt eine Übersicht mit allen Karten und Punkten.' },
+      { type: 'neu', text: 'Testpanel 🧪 am Schnauz-Go-Tisch: Stärke und Tempo der Bots, die Runde automatisch zu Ende spielen und zwölf vorbereitete Situationen wie Feuer, Gleichstand oder ein voller Tisch.' },
+    ],
+  },
+  {
     version: '2.0.0',
     date: '2026-10-15',
     title: 'Feuer und Flamme (Season 4 Update)',

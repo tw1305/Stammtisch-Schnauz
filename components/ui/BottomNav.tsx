@@ -77,6 +77,8 @@ const tabs = [
 
 export default function BottomNav() {
   const pathname = usePathname()
+  // Schnauz Go uses the whole screen (it has its own way back).
+  if (pathname === '/go') return null
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 bg-[#FBF6EA]/95 backdrop-blur-lg border-t border-[#E4D9BF] pb-safe z-50">

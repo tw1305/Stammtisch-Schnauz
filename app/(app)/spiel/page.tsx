@@ -7,6 +7,7 @@ import { useSession } from '@/hooks/useSession'
 import { useSessionMarks } from '@/hooks/useSessionMarks'
 import { applyRound, findMilestones, EMPTY_TOTALS, type PlayerMilestones } from '@/lib/milestones'
 import { stormFor, possibleWin } from '@/lib/effects'
+import { STAKE_OPTIONS } from '@/lib/game-logic'
 import GameTable, { measureTokens, type TokenSpots } from '@/components/ui/GameTable'
 import { NAV_HEIGHT } from '@/components/ui/BottomNav'
 import { TEST_BANNER_HEIGHT, useTestMode } from '@/components/ui/TestModeBanner'
@@ -15,7 +16,7 @@ import SessionEndModal, { type SeasonSummary } from '@/components/ui/SessionEndM
 import type { SessionSummary } from '@/components/ui/SessionSummaryModal'
 import PlayerAvatar from '@/components/ui/PlayerAvatar'
 import Portal from '@/components/ui/Portal'
-import { computeSessionSummary, computePlayerTotals, fetchByIds, loadPlayers, loadPlayerMap, clearStatsCache, PLAYERS_UPDATED, type TableTotals } from '@/lib/stats'
+import { computeSessionSummary, computePlayerTotals, computeSeasonBalances, fetchByIds, loadPlayers, loadPlayerMap, clearStatsCache, PLAYERS_UPDATED, type TableTotals } from '@/lib/stats'
 import {
   feedbackEliminate,
   feedbackRevive,
@@ -27,16 +28,6 @@ import {
 } from '@/lib/feedback'
 import { CoinRain, EFFECT_DURATION, type EffectKind, type GameEffect } from '@/components/ui/GameEffects'
 import type { Season, Player, RoundPlayer, RoundFire, SessionPlayer } from '@/types/database'
-
-const STAKE_OPTIONS = [
-  { label: 'Standard', multiplier: 1 },
-  { label: 'Double', multiplier: 2 },
-  { label: 'Triple', multiplier: 3 },
-  { label: 'Quattro', multiplier: 4 },
-  { label: 'Quinto', multiplier: 5 },
-  { label: 'Sesto', multiplier: 6 },
-  { label: 'Settimo', multiplier: 7 },
-]
 
 const DEFAULT_PLAYERS = ['Domi', 'Tom', 'André']
 
@@ -231,30 +222,8 @@ export default function SpielPage() {
   async function loadSeasonBalances() {
     if (!activeSeason) return
     const req = ++balanceRequest.current
-    const { data: sessions } = await supabase
-      .from('sessions')
-      .select('id')
-      .eq('season_id', activeSeason.id)
-
-    const sessionIds = (sessions || []).map(s => s.id)
-    // Paged/chunked loads: a long season can pass PostgREST's 1000-row cap.
-    const rounds = sessionIds.length
-      ? await fetchByIds<{ id: string; status: string }>(supabase, 'rounds', 'id, status', 'session_id', sessionIds)
-      : []
-    const roundIds = rounds.filter(r => r.status === 'completed').map(r => r.id)
-    const rps = roundIds.length
-      ? await fetchByIds<{ player_id: string; balance_change: number | null }>(
-          supabase, 'round_players', 'id, player_id, balance_change', 'round_id', roundIds
-        )
-      : []
+    const balances = await computeSeasonBalances(supabase, activeSeason.id)
     if (req !== balanceRequest.current) return // a newer load is on its way
-
-    const balances: Record<string, number> = {}
-    for (const rp of rps) {
-      if (rp.balance_change != null) {
-        balances[rp.player_id] = (balances[rp.player_id] ?? 0) + rp.balance_change
-      }
-    }
     setSessionBalances(balances)
     storeBalances(activeSeason.id, balances)
   }
@@ -400,6 +369,14 @@ export default function SpielPage() {
             >
               ▶ Session starten
             </button>
+            {testMode && (
+              <button
+                onClick={() => router.push('/go')}
+                className="mt-2 shrink-0 w-full bg-[#5B3F99]/10 border border-[#5B3F99]/40 text-[#5B3F99] font-semibold rounded-2xl py-3 text-sm transition-colors"
+              >
+                🌐 Schnauz Go <span className="font-medium opacity-80">· online spielen (Prototyp)</span>
+              </button>
+            )}
           </>
         )}
 

@@ -831,3 +831,39 @@ export function stopRecapMusic(fadeMs = 600) {
 }
 
 export const recapMusicPlaying = () => !!song && !song.paused
+
+// ---------- Schnauz Go (card game) ----------
+
+/** Cards sliding over the wood: one soft swish per card. */
+export function feedbackCards(count = 1) {
+  if (!soundEnabled()) return
+  for (let i = 0; i < count; i++) {
+    hiss(i * 0.07, 0.1, { type: 'bandpass', from: rand(2600, 3400), to: rand(1200, 1600), gain: 0.16, q: 0.9 })
+  }
+}
+
+/** Klopfen: two firm knocks on the table. */
+export function feedbackKnock() {
+  vib([45, 110, 45])
+  if (!soundEnabled()) return
+  for (const t of [0, 0.17]) {
+    tone(rand(165, 185), t, 0.14, { type: 'sine', to: 75, gain: 0.5 })
+    hiss(t, 0.05, { type: 'bandpass', from: rand(1000, 1300), gain: 0.34, q: 2.2 })
+  }
+}
+
+/** A life is gone: two falling notes. */
+export function feedbackLifeLost() {
+  vib([60, 50, 120])
+  if (!soundEnabled()) return
+  tone(392, 0, 0.18, { type: 'triangle', gain: 0.2 })
+  tone(294, 0.15, 0.32, { type: 'triangle', to: 247, gain: 0.22 })
+}
+
+/** Your turn: a small, unobtrusive ping. */
+export function feedbackYourTurn() {
+  vib(35)
+  if (!soundEnabled()) return
+  tone(880, 0, 0.16, { type: 'sine', gain: 0.12 })
+  tone(1175, 0.09, 0.22, { type: 'sine', gain: 0.1 })
+}

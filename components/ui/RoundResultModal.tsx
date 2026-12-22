@@ -27,6 +27,9 @@ type Props = {
   storm?: StormLevel | null
   /** Milestones reached this round ("100. Sieg!"), winner's shown most prominently. */
   milestones?: PlayerMilestones[]
+  /** Schnauz Go: other wording for the two smaller buttons. */
+  playersLabel?: string
+  endLabel?: string
 }
 
 /**
@@ -68,6 +71,8 @@ export default function RoundResultModal({
   firstBlood = false,
   storm = null,
   milestones = [],
+  playersLabel = '👥 Spieler',
+  endLabel = '🏁 Session beenden',
 }: Props) {
   const winner = players.find(p => p.player_id === winnerId)
   const winnerName = winner?.player?.name ?? 'Unbekannt'
@@ -270,14 +275,14 @@ export default function RoundResultModal({
               disabled={phase !== 'done'}
               className="w-full bg-[#FFFDF7] border border-[#E4D9BF] hover:bg-[#E4D9BF] text-[#23201A] font-medium rounded-xl py-3 transition-colors text-sm"
             >
-              👥 Spieler
+              {playersLabel}
             </button>
             <button
               onClick={onEndSession}
               disabled={phase !== 'done'}
               className="w-full bg-[#B85C1E]/10 border border-[#B85C1E]/50 hover:bg-[#B85C1E]/20 text-[#9A4A15] font-semibold rounded-xl py-3 transition-colors text-sm"
             >
-              🏁 Session beenden
+              {endLabel}
             </button>
           </div>
           {onUndo && (

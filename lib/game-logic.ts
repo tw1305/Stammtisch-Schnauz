@@ -85,3 +85,14 @@ export function distributeOnCircle(
     }
   })
 }
+
+/** Stake steps as multiples of the base stake from the settings. */
+export const STAKE_OPTIONS = [
+  { label: 'Standard', multiplier: 1 },
+  { label: 'Double', multiplier: 2 },
+  { label: 'Triple', multiplier: 3 },
+  { label: 'Quattro', multiplier: 4 },
+  { label: 'Quinto', multiplier: 5 },
+  { label: 'Sesto', multiplier: 6 },
+  { label: 'Settimo', multiplier: 7 },
+]

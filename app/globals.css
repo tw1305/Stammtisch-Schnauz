@@ -368,3 +368,47 @@ html[data-anim="off"] .sw-glow { animation: none !important; }
 .sw-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sw-draw 1.4s 0.6s ease-in-out forwards; }
 html[data-anim="off"] .sw-draw { animation: none !important; stroke-dashoffset: 0 !important; }
 @media (prefers-reduced-motion: reduce) { .sw-draw { animation: none !important; stroke-dashoffset: 0 !important; } }
+
+/* ---------- Schnauz Go (components/go) ---------- */
+
+/* A card arriving in its place: waits for the flying copy, then settles */
+@keyframes go-card-in {
+  0%, 70% { opacity: 0; transform: scale(1.08); }
+  100% { opacity: 1; transform: none; }
+}
+.go-card-in { animation: go-card-in 0.46s ease-out backwards; }
+
+/* Dealt card turning face up */
+@keyframes go-flip-in {
+  from { opacity: 0; transform: translateY(-14px) rotateY(80deg); }
+  to { opacity: 1; transform: none; }
+}
+.go-flip-in { animation: go-flip-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+
+/* Speech bubble of a player ("Schiebt", "Klopft!") */
+@keyframes go-bubble {
+  0% { opacity: 0; transform: translateY(6px) scale(0.7); }
+  12%, 82% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+.go-bubble { animation: go-bubble 1.7s ease-out forwards; }
+
+/* Lost life floating up */
+@keyframes go-life {
+  0% { opacity: 0; transform: translateY(8px) scale(0.6); }
+  20% { opacity: 1; transform: scale(1.15); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-26px); }
+}
+.go-life { animation: go-life 1.6s ease-out forwards; }
+
+
+@keyframes go-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.go-sheet { animation: go-sheet 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+
+html[data-anim="off"] .go-card-in,
+html[data-anim="off"] .go-flip-in,
+html[data-anim="off"] .go-sheet { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .go-card-in, .go-flip-in, .go-sheet { animation: none !important; }
+}

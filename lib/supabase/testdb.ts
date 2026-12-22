@@ -67,6 +67,8 @@ function load(): DB {
     const raw = localStorage.getItem(DB_KEY)
     cache = raw ? (JSON.parse(raw) as DB) : emptyDb()
     for (const t of LOCAL_TABLES) cache[t] ??= []
+    // Keep the new Test-Season right away: otherwise every reload would invent another one.
+    if (!raw) save()
   } catch {
     cache = emptyDb()
   }

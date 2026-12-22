@@ -6,6 +6,10 @@ import PlayerAvatar from './PlayerAvatar'
 import { PlayerEffect, SyringeFlight, type GameEffect } from './GameEffects'
 import { NoobSign, Bandage, RainCloud, FinalDuel, type NoobSignState } from './RoundEffects'
 import { animationsEnabled, reducedMotion, feedbackRoundStart } from '@/lib/feedback'
+import {
+  ACTIVE_BG, ACTIVE_BOUNDS, ACTIVE_SEATS, ACTIVE_TABLE, REF_WIDTH,
+  activeScaleFor, activeSizingFor, layoutActive,
+} from '@/lib/table-scene'
 import type { SessionPlayer, RoundPlayer } from '@/types/database'
 
 /** Where each player's token sat on screen before the round started (centre + width, px). */
@@ -55,6 +59,9 @@ type GameTableProps = {
   onFlyDone?: () => void
 }
 
+/** Largest side of the setup (between rounds) table. */
+const SETUP_MAX = 380
+
 type Sizing = { avatar: number; name: string; bal: string; radius: number }
 
 function sizingFor(count: number): Sizing {
@@ -65,109 +72,6 @@ function sizingFor(count: number): Sizing {
   if (count === 7) return { avatar: 66, name: 'text-xs', bal: 'text-[11px]', radius: 40 }
   if (count === 8) return { avatar: 60, name: 'text-[11px]', bal: 'text-[11px]', radius: 41 }
   return { avatar: 56, name: 'text-[11px]', bal: 'text-[10px]', radius: 41 }
-}
-
-/** Scene shown while a round is played (Season 4: autumn forest at golden hour). */
-const ACTIVE_BG = '/table-season4.webp'
-
-// Exact seat centers (% of the image) measured off the 10 tree-stump tops in
-// table-season4.webp (1024×1536, native 2:3). Ordered clockwise starting at the
-// back-centre stump. For fewer players we sample this list evenly by index so the
-// used seats stay spread around the table instead of clustering on one side.
-const ACTIVE_SEATS: { left: number; top: number }[] = [
-  { left: 50.5, top: 42.0 }, // back, top-center
-  { left: 71.1, top: 44.9 }, // back-right
-  { left: 85.9, top: 53.1 }, // right
-  { left: 86.9, top: 65.8 }, // right, lower
-  { left: 72.3, top: 76.2 }, // front-right
-  { left: 48.8, top: 79.8 }, // front, bottom-center
-  { left: 26.4, top: 74.9 }, // front-left
-  { left: 12.7, top: 64.8 }, // left, lower
-  { left: 14.4, top: 52.7 }, // left
-  { left: 29.1, top: 45.2 }, // back-left
-]
-
-// Fallback for the rare session with more players than drawn seats (11+): grows an
-// ellipse (fitted to the same 10 seats) outward into the surrounding clearing,
-// clamped so nobody drifts into the treeline or off the image.
-const ACTIVE_TABLE = { cx: 49.8, cy: 60.9, rx: 37.1, ry: 18.9 }
-const ACTIVE_BOUNDS = { left: [4, 96] as [number, number], top: [40, 86] as [number, number] }
-
-function activeScaleFor(count: number): number {
-  if (count <= ACTIVE_SEATS.length) return 1
-  return Math.min(1 + (count - ACTIVE_SEATS.length) * 0.12, 1.3)
-}
-
-type ActiveSizing = { avatar: number; name: string; bal: string; minW: number; maxW: number }
-
-function activeSizingFor(count: number): ActiveSizing {
-  if (count <= 2) return { avatar: 100, name: 'text-sm', bal: 'text-sm', minW: 58, maxW: 104 }
-  if (count === 3) return { avatar: 88, name: 'text-sm', bal: 'text-xs', minW: 54, maxW: 96 }
-  if (count === 4) return { avatar: 72, name: 'text-xs', bal: 'text-xs', minW: 48, maxW: 84 }
-  if (count === 5) return { avatar: 62, name: 'text-xs', bal: 'text-[11px]', minW: 44, maxW: 76 }
-  if (count === 6) return { avatar: 52, name: 'text-[11px]', bal: 'text-[11px]', minW: 40, maxW: 68 }
-  if (count === 7) return { avatar: 46, name: 'text-[11px]', bal: 'text-[10px]', minW: 38, maxW: 62 }
-  if (count === 8) return { avatar: 42, name: 'text-[10px]', bal: 'text-[10px]', minW: 36, maxW: 58 }
-  if (count === 9) return { avatar: 40, name: 'text-[10px]', bal: 'text-[9px]', minW: 34, maxW: 56 }
-  if (count === 10) return { avatar: 38, name: 'text-[9px]', bal: 'text-[9px]', minW: 32, maxW: 52 }
-  return { avatar: 34, name: 'text-[9px]', bal: 'text-[8px]', minW: 30, maxW: 48 }
-}
-
-// ---------- Active-round layout ----------
-
-/** Reference table width the active sizings above were designed for (phone width). */
-const REF_WIDTH = 343
-/** Part of the scene image that must stay visible (the rest may be cropped). */
-const VIS_X = 0.95 // crop at most 2.5 % per side, so the outer stumps keep room for their tokens
-const VIS_Y = 0.6 // keeps the band around the stumps (≈ 31–91 % of the height)
-const SEAT_CENTER_Y = 0.61 // vertical centre of the stump ring in the image
-const PLATE_H = 36 // name plate height (px at scale 1) below the avatar
-/** Largest side of the setup (between rounds) table. */
-const SETUP_MAX = 380
-
-type ActiveLayout = {
-  img: { left: number; top: number; w: number; h: number }
-  seats: { left: number; top: number }[] // % of the box
-  scale: number // token scale relative to the phone-sized design
-}
-
-/**
- * Fits the 2:3 scene into a box of any shape: as large as possible while the
- * stump ring stays visible, centred on the stumps. Tokens scale with the image;
- * the vertical fit caps that scale, and a token at the very left/right edge is
- * nudged inward a little rather than shrinking every token.
- */
-function layoutActive(
-  W: number,
-  H: number,
-  rawSeats: { left: number; top: number }[],
-  avatar0: number,
-  plate0: number
-): ActiveLayout {
-  const w = Math.min(W / VIS_X, H / (1.5 * VIS_Y))
-  const h = w * 1.5
-  const left = (W - w) / 2
-  let top = H / 2 - SEAT_CENTER_Y * h
-  if (h >= H) top = Math.min(0, Math.max(H - h, top))
-  else top = (H - h) / 2
-  const px = rawSeats.map(r => ({ x: left + (r.left / 100) * w, y: top + (r.top / 100) * h }))
-
-  let scale = Math.min(1.9, w / REF_WIDTH)
-  for (const { y } of px) {
-    scale = Math.min(
-      scale,
-      (y - 2) / (avatar0 / 2), // top edge (avatar)
-      (H - y - 2) / (avatar0 / 2 + PLATE_H) // bottom edge (avatar + name plate)
-    )
-  }
-  scale = Math.max(0.6, scale)
-  const halfW = (Math.max(avatar0, plate0) / 2) * scale
-  const clampX = (x: number) => Math.min(W - halfW - 2, Math.max(halfW + 2, x))
-  return {
-    img: { left, top, w, h },
-    seats: px.map(({ x, y }) => ({ left: (clampX(x) / W) * 100, top: (y / H) * 100 })),
-    scale,
-  }
 }
 
 export default function GameTable({

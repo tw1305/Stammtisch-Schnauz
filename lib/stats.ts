@@ -293,6 +293,27 @@ export async function computeScopeSummary(supabase: Supa, seasonId?: string | nu
   }
 }
 
+/** Season-wide € balance per player (carry-over + all completed rounds of the season). */
+export async function computeSeasonBalances(supabase: Supa, seasonId: string): Promise<Record<string, number>> {
+  const { data: sessions } = await supabase.from('sessions').select('id').eq('season_id', seasonId)
+  const sessionIds = (sessions || []).map(s => s.id)
+  // Paged/chunked loads: a long season can pass PostgREST's 1000-row cap.
+  const rounds = sessionIds.length
+    ? await fetchByIds<{ id: string; status: string }>(supabase, 'rounds', 'id, status', 'session_id', sessionIds)
+    : []
+  const roundIds = rounds.filter(r => r.status === 'completed').map(r => r.id)
+  const rps = roundIds.length
+    ? await fetchByIds<{ player_id: string; balance_change: number | null }>(
+        supabase, 'round_players', 'id, player_id, balance_change', 'round_id', roundIds
+      )
+    : []
+  const balances: Record<string, number> = {}
+  for (const rp of rps) {
+    if (rp.balance_change != null) balances[rp.player_id] = (balances[rp.player_id] ?? 0) + rp.balance_change
+  }
+  return balances
+}
+
 /** Number of consecutive wins needed to be shown "on fire". */
 export const ON_FIRE_STREAK = 3
 

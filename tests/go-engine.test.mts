@@ -10,6 +10,7 @@ import { cryptoRandomInt, seededRandomInt, shuffle } from '../lib/go/random.ts'
 import { AWAY_TURN_MS, TURN_MS } from '../lib/go/rules.ts'
 import { SCENARIOS, rigRound, type Rig } from '../lib/go/scenarios.ts'
 import { toRoundRecord } from '../lib/go/record.ts'
+import { resultText, resultTitle } from '../lib/go/text.ts'
 
 const ctx = (now = 1000, seed = 1): Ctx => ({ now, random: seededRandomInt(seed) })
 const ok = (r: StepResult): RoundState => {
@@ -392,4 +393,23 @@ test('Testsituationen: vollständiges Deck und das angekündigte Ergebnis', () =
   assert.deepEqual([two.result!.out, two.firstOut], [['b', 'c'], 'b'])
   assert.ok(types(act(build('alle-schieben'), 'a', { type: 'shove' })).includes('newMiddle'))
   assert.equal(activePlayers(build('finale')).length, 2)
+})
+
+// ---------- Wording ----------
+
+test('Texte zum Blattende: „du“ in allen Fällen', () => {
+  const name = (id: string) => ({ a: 'Tom', b: 'Domi', c: 'Kev' })[id]!
+  const base = { hands: {}, scores: {}, losers: ['b'], out: [], replay: false }
+  const title = (reason: 'knock' | 'schnauz' | 'feuer', by: string[]) => resultTitle({ ...base, reason, by }, 'a', name)
+  assert.equal(title('knock', ['a']), '✊ Du hast geklopft')
+  assert.equal(title('knock', ['b']), '✊ Domi hat geklopft')
+  assert.equal(title('feuer', ['a']), '🔥 Feuer von dir!')
+  assert.equal(title('schnauz', ['a', 'b']), '⭐ Schnauz von dir und Domi!')
+  const text = (losers: string[], out: string[] = []) => resultText({ ...base, reason: 'knock', by: ['b'], losers, out }, 'a', name)
+  assert.equal(text(['a']), 'Du verlierst ein Leben.')
+  assert.equal(text(['b']), 'Domi verliert ein Leben.')
+  assert.equal(text(['a', 'b']), '2 Spieler verlieren ein Leben.')
+  assert.equal(text(['a'], ['a']), 'Du bist raus.')
+  assert.equal(text(['b', 'a'], ['b', 'a']), 'Du und Domi seid raus.')
+  assert.equal(text(['b', 'c'], ['b', 'c']), 'Domi und Kev sind raus.')
 })
