@@ -4,7 +4,7 @@ Einmalig nötig, bevor der Online-Tisch läuft. Die beiden geheimen Werte trägs
 
 ## 1. SQL ausführen
 
-1. [supabase.com/dashboard](https://supabase.com/dashboard) öffnen, das Schnauz-Projekt wählen, links **SQL Editor**, neue Abfrage.
+1. Den [SQL Editor des Schnauz-Projekts](https://supabase.com/dashboard/project/ztzoplidkicdribaxdfl/sql/new) öffnen. Achtung: Der Fitness-Tracker ist ein eigenes Projekt, in der Adresse muss `ztzoplidkicdribaxdfl` stehen.
 2. Den ganzen Inhalt von `supabase/migrations/20261222_schnauz_go.sql` einfügen und **Run** drücken.
 3. Es muss „Success“ erscheinen. Das Skript ergänzt nur und darf mehrfach laufen. Meldet Supabase vorab eine Warnung zu „destructive operations“: Die kommt von den Funktionen und Sperren, bestehende Daten werden nicht gelöscht.
 

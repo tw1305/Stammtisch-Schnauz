@@ -5,6 +5,15 @@
 -- Alle go_-Tabellen sind für die App im Browser gesperrt (Spielstände enthalten verdeckte
 -- Karten). Nur der Server mit dem service_role-Schlüssel kommt heran.
 
+-- Zuerst prüfen, ob das hier das Schnauz-Projekt ist. Sonst abbrechen, bevor etwas geändert wird.
+DO $$
+BEGIN
+  IF to_regclass('public.players') IS NULL OR to_regclass('public.seasons') IS NULL OR to_regclass('public.sessions') IS NULL
+     OR to_regclass('public.rounds') IS NULL OR to_regclass('public.round_players') IS NULL OR to_regclass('public.round_fires') IS NULL THEN
+    RAISE EXCEPTION 'Falsches Supabase-Projekt: Hier fehlen die Schnauz-Tabellen. Es wurde nichts geändert.';
+  END IF;
+END $$;
+
 -- ---------- Bestehende Tabellen: zwei neue Spalten ----------
 
 ALTER TABLE public.sessions ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'offline';
