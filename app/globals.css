@@ -376,7 +376,7 @@ html[data-anim="off"] .sw-draw { animation: none !important; stroke-dashoffset: 
   0%, 70% { opacity: 0; transform: scale(1.08); }
   100% { opacity: 1; transform: none; }
 }
-.go-card-in { animation: go-card-in 0.46s ease-out backwards; }
+.go-card-in { animation: go-card-in 0.75s ease-out backwards; }
 
 /* Dealt card turning face up */
 @keyframes go-flip-in {
@@ -391,7 +391,7 @@ html[data-anim="off"] .sw-draw { animation: none !important; stroke-dashoffset: 
   12%, 82% { opacity: 1; transform: none; }
   100% { opacity: 0; transform: translateY(-6px); }
 }
-.go-bubble { animation: go-bubble 1.7s ease-out forwards; }
+.go-bubble { animation: go-bubble 2.4s ease-out forwards; }
 
 /* Lost life floating up */
 @keyframes go-life {

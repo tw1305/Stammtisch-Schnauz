@@ -8,7 +8,7 @@ import type { GoEvent } from '@/lib/go/engine'
 type Spot = { x: number; y: number; w: number }
 export type Flight = { id: number; card: Card | null; from: Spot; to: Spot; delay: number }
 
-export const FLIGHT_MS = 420
+export const FLIGHT_MS = 700
 let nextId = 0
 
 /**

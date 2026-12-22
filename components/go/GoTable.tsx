@@ -25,7 +25,7 @@ type Props = {
   /** Middle cards may be tapped. */
   canPick: boolean
   onPickMid: (i: number) => void
-  bubbles: Record<string, { id: number; text: string }>
+  bubbles: Record<string, { id: number; text: React.ReactNode }>
   /** Players who have just lost a life (key changes per hand). */
   lifeLost: { key: string; ids: string[] } | null
   effects: GameEffect[]

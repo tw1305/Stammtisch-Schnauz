@@ -8,12 +8,14 @@ import {
   animationsEnabled, feedbackCards, feedbackEliminate, feedbackFire, feedbackKnock, feedbackLifeLost, feedbackYourTurn,
 } from '@/lib/feedback'
 import { toMove, type GoAction, type GoEvent } from '@/lib/go/engine'
+import { RANK_NAMES, rankOf, suitOf } from '@/lib/go/cards'
 import type { RoundView } from '@/lib/go/view'
 import type { Player } from '@/types/database'
 import CardFlights from './CardFlights'
 import GoHand, { HAND_HEIGHT, NO_PICK, type Pick } from './GoHand'
 import GoResultSheet from './GoResultSheet'
 import GoTable from './GoTable'
+import { SuitIcon } from './PlayingCard'
 import { useCardFlights } from './useCardFlights'
 
 type Props = {
@@ -36,14 +38,14 @@ type Props = {
   rainClouds?: Set<string>
 }
 
-function bubbleText(e: GoEvent): string | null {
+function bubbleText(e: GoEvent): React.ReactNode {
   switch (e.type) {
-    case 'swapOne': return 'Tauscht'
-    case 'swapAll': return 'Nimmt alle drei'
-    case 'shove': return 'Schiebt'
-    case 'knock': return '✊ Klopft!'
-    case 'stay': return 'Behält'
-    case 'decide': return e.kept ? 'Behält' : 'Legt sie hin'
+    case 'swapOne': return <>nimmt <SuitIcon suit={suitOf(e.took)} size={15} /> {RANK_NAMES[rankOf(e.took)]}</>
+    case 'swapAll': return 'nimmt alle drei'
+    case 'shove': return 'schiebt'
+    case 'knock': return '✊ klopft!'
+    case 'stay': return 'behält'
+    case 'decide': return e.kept ? 'behält' : 'legt sie hin'
     default: return null
   }
 }
@@ -53,7 +55,7 @@ export default function GoGame({
 }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const { flights, fly } = useCardFlights(root, view.me)
-  const [bubbles, setBubbles] = useState<Record<string, { id: number; text: string }>>({})
+  const [bubbles, setBubbles] = useState<Record<string, { id: number; text: React.ReactNode }>>({})
   const [lifeLost, setLifeLost] = useState<{ key: string; ids: string[] } | null>(null)
   const [effects, setEffects] = useState<GameEffect[]>([])
   const [duel, setDuel] = useState(false)
@@ -95,7 +97,7 @@ export default function GoGame({
           const rest = { ...b }
           delete rest[e.player]
           return rest
-        }), 1700)
+        }), 2400)
       }
       if (e.type === 'deal') {
         feedbackCards(view.players.filter(p => !p.out).length)

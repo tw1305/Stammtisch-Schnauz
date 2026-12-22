@@ -114,7 +114,7 @@ export function useLocalGo() {
       delay = Math.max(0, round.deadline! - Date.now()) + 50
       run = r => applyTimeout(r, ctx())
     } else {
-      const think = autoplay ? 60 : turbo ? 220 : 1000 + cryptoRandomInt(900)
+      const think = autoplay ? 60 : turbo ? 220 : 2000 + cryptoRandomInt(1000)
       const dealing = round.log.length === 1 && !autoplay ? 700 : 0
       delay = think + dealing
       run = r => {

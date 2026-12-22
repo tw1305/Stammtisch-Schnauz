@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Scans der eigenen Spielkarten (Rohdaten, bleiben lokal)
+/karten-scans/

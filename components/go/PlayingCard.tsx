@@ -1,7 +1,18 @@
 import { RANK_NAMES, SUIT_NAMES, cardName, rankOf, suitOf, type Card, type Rank, type Suit } from '@/lib/go/cards'
 
 /** Ink of the corner index; the suits also differ clearly in shape, not only in colour. */
-const INK: Record<Suit, string> = { E: '#6B421C', G: '#1F6B2A', H: '#BE1E2D', S: '#9A6400' }
+const INK: Record<Suit, string> = { E: '#5A3413', G: '#1F6B2A', H: '#BE1E2D', S: '#A85A00' }
+/** Card ground per suit, so the suit is clear at a glance even on a small phone. */
+const PAPER: Record<Suit, string> = { E: '#E9D9C3', G: '#DDEFD6', H: '#FBE0DD', S: '#FFF0B0' }
+
+/** One suit sign on its own, e.g. next to a card's name. */
+export function SuitIcon({ suit, size = 14 }: { suit: Suit; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={SUIT_NAMES[suit]} className="inline-block align-[-2px]">
+      <SuitSign suit={suit} x={12} y={12} size={23} />
+    </svg>
+  )
+}
 
 /** Suit sign drawn in a 24×24 box. */
 function SuitSign({ suit, x, y, size }: { suit: Suit; x: number; y: number; size: number }) {
@@ -98,7 +109,7 @@ function Artwork({ rank, suit }: { rank: Rank; suit: Suit }) {
       <g>
         <Figure rank={rank} suit={suit} />
         {/* As on real Bavarian cards: the Ober carries his sign high, the Unter low. */}
-        <SuitSign suit={suit} x={86} y={rank === 'U' ? 132 : 24} size={24} />
+        <SuitSign suit={suit} x={80} y={rank === 'U' ? 128 : 26} size={36} />
       </g>
     )
   }
@@ -129,7 +140,7 @@ export default function PlayingCard({ card, mini = false, className = '' }: { ca
       style={{ fontFamily: 'var(--font-display)', fontVariantNumeric: 'lining-nums' }}
     >
       <title>{`${SUIT_NAMES[suit]} ${RANK_NAMES[rank]}`}</title>
-      <rect x="1" y="1" width="98" height="148" rx="10" fill="#FFFBF0" stroke="#2B1A0C" strokeOpacity="0.45" strokeWidth="2" />
+      <rect x="1" y="1" width="98" height="148" rx="10" fill={PAPER[suit]} stroke={INK[suit]} strokeWidth="2.5" />
       {mini ? (
         <>
           <text x="50" y="66" textAnchor="middle" fontSize={rank === '10' ? 62 : 70} fontWeight="800" fill={INK[suit]}>{rank}</text>
@@ -139,7 +150,7 @@ export default function PlayingCard({ card, mini = false, className = '' }: { ca
         <>
           <Artwork rank={rank} suit={suit} />
           <text x="21" y="36" textAnchor="middle" fontSize={rank === '10' ? 31 : 36} fontWeight="800" fill={INK[suit]} letterSpacing={rank === '10' ? -2 : 0}>{rank}</text>
-          <SuitSign suit={suit} x={21} y={56} size={24} />
+          <SuitSign suit={suit} x={21} y={58} size={31} />
         </>
       )}
     </svg>
