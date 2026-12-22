@@ -1,17 +1,20 @@
 import type { Metadata, Viewport } from 'next'
-import { Playfair_Display, Inter } from 'next/font/google'
+import localFont from 'next/font/local'
 import './globals.css'
 
-const playfair = Playfair_Display({
-  subsets: ['latin'],
+// Both are variable fonts kept in the project: a build must not depend on Google Fonts being reachable.
+const playfair = localFont({
+  src: './fonts/playfair-display-latin.woff2',
   variable: '--font-display',
-  weight: ['600', '700', '800'],
+  weight: '600 800',
   display: 'swap',
+  adjustFontFallback: 'Times New Roman',
 })
 
-const inter = Inter({
-  subsets: ['latin'],
+const inter = localFont({
+  src: './fonts/inter-latin.woff2',
   variable: '--font-body',
+  weight: '100 900',
   display: 'swap',
 })
 
