@@ -105,8 +105,15 @@ function chosen(view: RoundView, pick: Pick): { action: GoAction & { type: Move 
 
 export default function GoHand({ view, nameOf, pick, setPick, onAct, onSkip }: Props) {
   const me = view.players.find(p => p.id === view.me)
-  if (!me) return null
   const mover = toMove(view)
+  if (!me) {
+    return (
+      <div className="px-4 pt-8 text-center">
+        <p className="font-[family-name:var(--font-display)] text-xl font-bold text-[#23201A]">Du schaust zu 👀</p>
+        <p className="mt-1 text-sm text-[#7C7461]">{mover ? `${nameOf(mover)} ist dran.` : 'Gleich geht es weiter.'} Dazusetzen kannst du dich nach der Runde.</p>
+      </div>
+    )
+  }
   const myMove = mover === me.id
 
   if (me.out) {

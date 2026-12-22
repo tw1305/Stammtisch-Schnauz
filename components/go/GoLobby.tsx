@@ -8,6 +8,7 @@ import { STAKE_OPTIONS } from '@/lib/game-logic'
 import { MAX_PLAYERS } from '@/lib/go/rules'
 import type { Player } from '@/types/database'
 import { BotOptions } from './GoTestPanel'
+import { LobbyHeader } from './LobbyHeader'
 
 const ME_KEY = 'schnauz_go_me'
 const DEFAULT_BOTS = 3
@@ -29,9 +30,11 @@ type Props = {
   setOptions: (o: Partial<GoOptions>) => void
   onStart: (cfg: { me: string; bots: string[]; stake: number }) => void
   onBack: () => void
+  /** Switches to the online table; missing between two rounds. */
+  onOnline?: () => void
 }
 
-export default function GoLobby({ players, seated, hasSeason, options, setOptions, onStart, onBack }: Props) {
+export default function GoLobby({ players, seated, hasSeason, options, setOptions, onStart, onBack, onOnline }: Props) {
   const [me, setMe] = useState<string | null>(() => {
     if (seated) return seated.me
     const last = stored(ME_KEY)
@@ -60,13 +63,7 @@ export default function GoLobby({ players, seated, hasSeason, options, setOption
 
   return (
     <div className="mx-auto flex h-full w-full max-w-md flex-col px-4 pt-2 pb-3">
-      <div className="flex shrink-0 items-center gap-1">
-        <button onClick={onBack} aria-label="Zurück" className="h-10 w-10 text-2xl text-[#23201A]">‹</button>
-        <h1 className="font-[family-name:var(--font-display)] text-2xl font-extrabold tracking-tight text-[#23201A]">
-          Schnauz <span className="text-[#2E6B3A]">Go</span>
-        </h1>
-        <span className="ml-auto rounded-full bg-[#5B3F99]/10 px-2.5 py-1 text-xs font-semibold text-[#5B3F99]">gegen Bots</span>
-      </div>
+      <LobbyHeader mode="bots" onBack={onBack} onSwitch={onOnline} />
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <p className="mt-2 mb-1.5 text-sm font-semibold text-[#23201A]">{seated ? 'Am Tisch' : 'Wer bist du?'}</p>

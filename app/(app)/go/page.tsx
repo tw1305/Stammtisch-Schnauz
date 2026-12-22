@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import GoGame from '@/components/go/GoGame'
 import GoLobby from '@/components/go/GoLobby'
 import GoTestPanel from '@/components/go/GoTestPanel'
+import OnlineGo from '@/components/go/OnlineGo'
 import { CoinRain } from '@/components/ui/GameEffects'
 import RoundResultModal from '@/components/ui/RoundResultModal'
 import { TEST_BANNER_HEIGHT } from '@/components/ui/TestModeBanner'
@@ -14,8 +15,8 @@ import { useSessionMarks } from '@/hooks/useSessionMarks'
 import { stormFor, possibleWin } from '@/lib/effects'
 import { animationsEnabled, feedbackWinner, initFeedback } from '@/lib/feedback'
 import { saveTestRound } from '@/lib/go/local-store'
+import { roundOutcome } from '@/lib/go/outcome'
 import { toRoundRecord } from '@/lib/go/record'
-import { applyRound, EMPTY_TOTALS, findMilestones, type PlayerMilestones } from '@/lib/milestones'
 import { computePlayerTotals, computeSeasonBalances, loadPlayers, type TableTotals } from '@/lib/stats'
 import { createClient, isTestMode } from '@/lib/supabase/client'
 import type { Player, RoundPlayer, Season } from '@/types/database'
@@ -38,25 +39,18 @@ export default function GoPage() {
       </div>
     )
   }
-  return <LocalGo />
+  return <GoStart />
 }
 
-type Stats = { key: string; totals: Map<string, TableTotals>; balances: Record<string, number> }
+const MODE_KEY = 'schnauz_go_mode'
 
-function LocalGo() {
+/** Loads players and season, then either the bot table on this device or the online table. */
+function GoStart() {
   const router = useRouter()
   const supabase = createClient()
-  const go = useLocalGo()
-  const { table, view, patch } = go
   const [players, setPlayers] = useState<Player[] | null>(null)
   const [season, setSeason] = useState<Season | null>(null)
-  const [stats, setStats] = useState<Stats | null>(null)
-  const [saved, setSaved] = useState(0)
-  const countedRound = useRef<string | null>(null)
-  const [panel, setPanel] = useState(false)
-  const [between, setBetween] = useState(false)
-  const [resultFor, setResultFor] = useState<string | null>(null)
-  const [coinRain, setCoinRain] = useState(false)
+  const [online, setOnline] = useState(() => sessionStorage.getItem(MODE_KEY) === 'online')
 
   useEffect(() => {
     initFeedback()
@@ -70,7 +64,36 @@ function LocalGo() {
     })()
   }, [supabase])
 
-  const byId = useMemo(() => new Map((players ?? []).map(p => [p.id, p])), [players])
+  const choose = (on: boolean) => {
+    sessionStorage.setItem(MODE_KEY, on ? 'online' : 'bots')
+    setOnline(on)
+  }
+
+  if (!players) return <div className="flex min-h-[60vh] items-center justify-center text-[#7C7461]">Laden...</div>
+  if (!online) return <LocalGo players={players} season={season} onOnline={() => choose(true)} />
+  return (
+    <div style={SCREEN}>
+      <OnlineGo players={players} season={season} onBack={() => router.push('/spiel')} onBots={() => choose(false)} />
+    </div>
+  )
+}
+
+type Stats = { key: string; totals: Map<string, TableTotals>; balances: Record<string, number> }
+
+function LocalGo({ players, season, onOnline }: { players: Player[]; season: Season | null; onOnline: () => void }) {
+  const router = useRouter()
+  const supabase = createClient()
+  const go = useLocalGo()
+  const { table, view, patch } = go
+  const [stats, setStats] = useState<Stats | null>(null)
+  const [saved, setSaved] = useState(0)
+  const countedRound = useRef<string | null>(null)
+  const [panel, setPanel] = useState(false)
+  const [between, setBetween] = useState(false)
+  const [resultFor, setResultFor] = useState<string | null>(null)
+  const [coinRain, setCoinRain] = useState(false)
+
+  const byId = useMemo(() => new Map(players.map(p => [p.id, p])), [players])
   const round = table?.round ?? null
   const ids = round ? round.players.map(p => p.id).join(',') : ''
   const statsKey = `${ids}|${table?.seasonId ?? ''}|${saved}`
@@ -101,17 +124,7 @@ function LocalGo() {
     if (!finished || !table || !ready || !stats || table.seasonId !== season?.id) return
     const rec = toRoundRecord(finished)
     if (!table.outcome) {
-      const milestones: PlayerMilestones[] = []
-      for (const p of rec.players) {
-        const before = { ...EMPTY_TOTALS, ...stats.totals.get(p.player_id), balance: stats.balances[p.player_id] ?? 0 }
-        const after = applyRound(before, {
-          won: p.is_winner, firstOut: p.was_first_eliminated, revived: false, revivesGiven: 0,
-          fires: rec.fires.filter(f => f.player_id === p.player_id).length, balanceChange: p.balance_change,
-        })
-        const items = findMilestones(before, after)
-        if (items.length > 0) milestones.push({ playerId: p.player_id, name: byId.get(p.player_id)?.name ?? '?', items })
-      }
-      patch(finished.id, { outcome: { winnerStreak: (stats.totals.get(finished.winner!)?.streak ?? 0) + 1, milestones } })
+      patch(finished.id, { outcome: roundOutcome(rec, stats.totals, stats.balances, id => byId.get(id)?.name ?? '?') })
       return // runs again with the outcome in place, then saves
     }
     let cancelled = false
@@ -127,8 +140,6 @@ function LocalGo() {
       .catch(e => alert(e instanceof Error ? e.message : 'Runde konnte nicht gespeichert werden'))
     return () => { cancelled = true }
   }, [finished, table, ready, stats, season, byId, patch])
-
-  if (!players) return <div className="flex min-h-[60vh] items-center justify-center text-[#7C7461]">Laden...</div>
 
   if (!table || !view || between) {
     return (
@@ -146,6 +157,7 @@ function LocalGo() {
               go.leave()
             } else router.push('/spiel')
           }}
+          onOnline={between ? undefined : onOnline}
           onStart={cfg => {
             setResultFor(null)
             if (between) {

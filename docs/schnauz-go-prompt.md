@@ -157,8 +157,8 @@ Vercel-Funktionen laufen nicht dauerhaft. Deshalb:
 Eine Migration in `supabase/migrations/`, additiv und mehrfach ausführbar wie die bestehenden, mit deutschem Kopfkommentar:
 
 - `go_tables`: Zustand (JSON), Version, `is_test`, Status, Einsatz, Session, Zeitstempel.
-- `go_seats`: Tisch, Spieler, Sitz, Hash des Sitzungstokens, zuletzt gesehen.
-- `go_player_pins`: Spieler, `is_test`, PIN-Hash, Fehlversuche, Sperre bis.
+- `go_seats`: Tisch, Spieler, Sitz, Bot ja/nein, zuletzt gesehen.
+- `go_player_pins`: Spieler, `is_test`, PIN-Hash, Fehlversuche, Sperre bis, Hash des Tokens. Das Token hängt am Profil statt am Sitz, damit ein Gerät auch am nächsten Tisch nicht erneut nach der PIN fragt.
 - `go_messages`: Chat und Emojis je Tisch.
 - `sessions.mode`: Text, Standard `'offline'`, erlaubt `'offline'` und `'online'`.
 - `rounds.go_round_id`: eindeutig, damit eine Online-Runde nie doppelt gezählt wird.
@@ -261,6 +261,8 @@ Fertig, wenn ich im Testmodus auf dem Handy eine komplette Runde gegen Bots spie
 **Etappe 3: Server und Datenbank.** Migration, Route Handler, PIN, Zugzeit, `go_record_round`.
 **Stopp vor dem ersten Servertest:** Gib mir eine Schritt-für-Schritt-Anleitung, um das SQL auszuführen und `SUPABASE_SERVICE_ROLE_KEY` und `GO_ADMIN_CODE` in `.env.local` und Vercel einzutragen. Ich trage die Werte selbst ein. Bitte nie darum, sie im Chat zu nennen, und gib sie nicht aus.
 Prüfe danach mit dem öffentlichen `anon`-Schlüssel nur lesend, dass alle `go_`-Tabellen gesperrt sind.
+
+**Stand Etappe 3 (22.12.2026):** Code fertig. Aufbau in `lib/go/server/`: `table.ts` (reine Tischlogik), `service.ts` (Schiedsrichter mit Versionsprüfung), `store.ts` (Speicher-Schnittstelle) mit `supabase-store.ts` und `memory-store.ts`. Einrichtung: `docs/schnauz-go-einrichten.md`. Die Online-Oberfläche fragt vorerst alle 2,5 Sekunden nach; Server-Bots sind schon da. Festlegungen: Wer 90 Sekunden nichts von sich hören lässt, gilt als offline, spielt in der nächsten Runde nicht mit und gibt die Tischführung ab. Nach einem Blatt geht es sofort weiter, wenn alle Mitspielenden getippt haben. Ein Zug zählt noch bis eine Sekunde nach Ablauf der Zeit.
 
 **Etappe 4: Mehrere Geräte.** Realtime, Wiedereinstieg, Abwesenheit, Emojis, Textchat, Teststufe 2.
 Fertig, wenn mehrere Tabs eine Runde zu Ende spielen, während einer davon getrennt wird und zurückkommt.

@@ -9,10 +9,7 @@ import { cryptoRandomInt } from '@/lib/go/random'
 import { AWAY_TURN_MS, HANDOVER_MS, TURN_MS } from '@/lib/go/rules'
 import type { Scenario } from '@/lib/go/scenarios'
 import { viewFor } from '@/lib/go/view'
-import type { PlayerMilestones } from '@/lib/milestones'
-
-/** What the round result screen shows; fixed when the round ends. */
-export type Outcome = { winnerStreak: number; milestones: PlayerMilestones[] }
+import type { Outcome } from '@/lib/go/outcome'
 
 export type LocalTable = {
   me: string

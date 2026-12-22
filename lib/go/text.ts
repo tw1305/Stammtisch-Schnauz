@@ -1,4 +1,5 @@
 /** Schnauz Go: German wording for errors and results. */
+import type { ServerError } from './api.ts'
 import type { GoError, HandResult } from './engine.ts'
 
 export const ERROR_TEXT: Record<GoError, string> = {
@@ -15,6 +16,38 @@ export const ERROR_TEXT: Record<GoError, string> = {
   stayOnlyAfterKnock: 'Behalten geht erst, wenn jemand geklopft hat.',
   tooEarly: 'Die Zeit ist noch nicht abgelaufen.',
 }
+
+/** Answers of the server that aren't about the rules. */
+const SERVER_TEXT: Record<Exclude<ServerError, GoError>, string> = {
+  notConfigured: 'Der Online-Modus ist noch nicht eingerichtet: Auf dem Server fehlen der Schlüssel oder die Tabellen.',
+  notLive: 'Schnauz Go läuft online bisher nur im Testmodus.',
+  badRequest: 'Das hat der Server nicht verstanden. Lade die App neu.',
+  busy: 'Am Tisch ist gerade viel los. Versuch es nochmal.',
+  failed: 'Der Server hat ein Problem. Versuch es gleich nochmal.',
+  login: 'Du bist auf diesem Gerät nicht mehr angemeldet.',
+  unknownProfile: 'Dieses Profil gibt es nicht mehr.',
+  noPin: 'Für dieses Profil gibt es noch keine PIN.',
+  pinExists: 'Für dieses Profil gibt es schon eine PIN.',
+  badPin: 'Die PIN hat genau vier Ziffern.',
+  wrongPin: 'Falsche PIN.',
+  pinLocked: 'Zu viele falsche Versuche.',
+  badAdminCode: 'Der Admin-Code stimmt nicht.',
+  noAdminCode: 'Auf dem Server ist kein Admin-Code mit mindestens 12 Zeichen eingetragen.',
+  noTable: 'Den Tisch gibt es nicht mehr.',
+  tableOpen: 'Es gibt schon einen offenen Tisch.',
+  notSeated: 'Du sitzt nicht am Tisch.',
+  seatTaken: 'Der Platz ist schon besetzt.',
+  notHost: 'Das darf nur, wer den Tisch führt.',
+  roundRunning: 'Das geht erst, wenn die Runde zu Ende ist.',
+  noRound: 'Es läuft gerade keine Runde.',
+  tooFew: 'Es müssen mindestens zwei Spieler da sein.',
+  tableFull: 'Der Tisch ist voll.',
+  outdated: 'Da war schon jemand schneller. Schau nochmal auf den Tisch.',
+  noSeason: 'Keine aktive Season. Lege zuerst unter „Seasons“ eine an.',
+  notSaved: 'Die letzte Runde wird noch gespeichert. Versuch es gleich nochmal.',
+}
+
+export const serverText = (e: ServerError): string => ({ ...ERROR_TEXT, ...SERVER_TEXT })[e]
 
 /** "A", "A und B", "A, B und C" */
 export function listNames(names: string[]): string {

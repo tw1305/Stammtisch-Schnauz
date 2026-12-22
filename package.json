@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:go": "node scripts/dev-go.mjs",
+    "check:go": "node --env-file=.env.local scripts/check-go.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

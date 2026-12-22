@@ -22,6 +22,7 @@ import {
   feedbackRoundStart,
 } from '@/lib/feedback'
 import EffectPreview from '@/components/ui/EffectPreview'
+import PinReset from '@/components/go/PinReset'
 
 const SOUND_TESTS = [
   { label: '🪦 Raus', play: feedbackEliminate },
@@ -228,6 +229,7 @@ export default function EinstellungenPage() {
                 Spieler und Regeln sind weiterhin die echten.
               </p>
               {animOn && <EffectPreview />}
+              <PinReset />
               <button
                 onClick={resetTest}
                 className="w-full h-10 rounded-xl bg-[#FFFDF7] border border-[#E4D9BF] text-[#C8443B] text-sm font-medium"

@@ -7,7 +7,7 @@ import { Lives } from './GoTable'
 import PlayingCard from './PlayingCard'
 
 /** End of a hand: everybody's cards, points and who loses a life. */
-export default function GoResultSheet({ view, nameOf, onNext }: { view: RoundView; nameOf: (id: string) => string; onNext: () => void }) {
+export default function GoResultSheet({ view, nameOf, onNext, waitingFor }: { view: RoundView; nameOf: (id: string) => string; onNext: () => void; waitingFor: string | null }) {
   const r = view.result!
   const ids = Object.keys(r.hands).sort((a, b) => r.scores[b].points - r.scores[a].points)
   const tight = ids.length > 5
@@ -34,8 +34,8 @@ export default function GoResultSheet({ view, nameOf, onNext }: { view: RoundVie
           )
         })}
       </ul>
-      <button onClick={onNext} className="mt-3 w-full min-h-12 rounded-xl bg-[#2E6B3A] font-semibold text-white">
-        {view.phase === 'finished' ? '🏆 Zum Ergebnis' : r.replay ? 'Blatt wiederholen' : 'Nächstes Blatt'}
+      <button onClick={onNext} disabled={waitingFor !== null} className="mt-3 w-full min-h-12 rounded-xl bg-[#2E6B3A] px-3 font-semibold text-white disabled:bg-[#EFE5CC] disabled:text-[#5F5746]">
+        {waitingFor !== null ? (waitingFor ? `Warten auf ${waitingFor} …` : 'Gleich geht es weiter …') : view.phase === 'finished' ? '🏆 Zum Ergebnis' : r.replay ? 'Blatt wiederholen' : 'Nächstes Blatt'}
       </button>
     </div>
   )

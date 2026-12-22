@@ -29,6 +29,8 @@ type Props = {
   onNext: () => void
   onLeave: () => void
   onSkip?: () => void
+  /** Online: I've done my part for the next hand, these players haven't yet ("" if it isn't up to them). */
+  waitingFor?: string | null
   /** Moves are being rushed through: no sounds, announcements across the table or flying cards. */
   rushed?: boolean
   tools?: React.ReactNode
@@ -40,7 +42,7 @@ type Props = {
 }
 
 export default function GoGame({
-  view, players, bots, roundNo, onAct, onNext, onLeave, onSkip, rushed = false, tools, resultOpen, winStreaks, noobSigns, rainClouds,
+  view, players, bots, roundNo, onAct, onNext, onLeave, onSkip, waitingFor = null, rushed = false, tools, resultOpen, winStreaks, noobSigns, rainClouds,
 }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const { flights, fly } = useCardFlights(root, view.me)
@@ -179,7 +181,7 @@ export default function GoGame({
         <GoHand view={view} nameOf={nameOf} pick={pick} setPick={setPick} onAct={onAct} onSkip={onSkip} />
       </div>
 
-      {view.result && revealed === resultKey && !resultOpen && <GoResultSheet view={view} nameOf={nameOf} onNext={onNext} />}
+      {view.result && revealed === resultKey && !resultOpen && <GoResultSheet view={view} nameOf={nameOf} onNext={onNext} waitingFor={waitingFor} />}
       <CardFlights flights={flights} />
     </div>
   )

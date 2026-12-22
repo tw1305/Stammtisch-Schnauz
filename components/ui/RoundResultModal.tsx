@@ -30,6 +30,8 @@ type Props = {
   /** Schnauz Go: other wording for the two smaller buttons. */
   playersLabel?: string
   endLabel?: string
+  /** ... and for the big one, when somebody else starts the next round. */
+  newRoundLabel?: string
 }
 
 /**
@@ -73,6 +75,7 @@ export default function RoundResultModal({
   milestones = [],
   playersLabel = '👥 Spieler',
   endLabel = '🏁 Session beenden',
+  newRoundLabel = '▶ Neue Runde',
 }: Props) {
   const winner = players.find(p => p.player_id === winnerId)
   const winnerName = winner?.player?.name ?? 'Unbekannt'
@@ -267,7 +270,7 @@ export default function RoundResultModal({
             disabled={phase !== 'done'}
             className="w-full bg-[#2E6B3A] hover:bg-[#3A8049] text-white font-semibold rounded-xl py-3.5 transition-colors"
           >
-            ▶ Neue Runde
+            {newRoundLabel}
           </button>
           <div className="grid grid-cols-2 gap-2">
             <button

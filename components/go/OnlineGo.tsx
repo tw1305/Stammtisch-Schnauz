@@ -1,0 +1,215 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { CoinRain } from '@/components/ui/GameEffects'
+import RoundResultModal from '@/components/ui/RoundResultModal'
+import { useServerGo } from '@/hooks/useServerGo'
+import { useSessionMarks } from '@/hooks/useSessionMarks'
+import { possibleWin, stormFor } from '@/lib/effects'
+import { animationsEnabled, feedbackWinner } from '@/lib/feedback'
+import type { CommandInput } from '@/lib/go/api'
+import { saveTestRound } from '@/lib/go/local-store'
+import { roundOutcome, type Outcome } from '@/lib/go/outcome'
+import { listNames, serverText } from '@/lib/go/text'
+import { computePlayerTotals, computeSeasonBalances, type TableTotals } from '@/lib/stats'
+import { createClient } from '@/lib/supabase/client'
+import type { Player, RoundPlayer, Season } from '@/types/database'
+import GoGame from './GoGame'
+import OnlineLobby from './OnlineLobby'
+
+const RESULT_KEY = 'schnauz_go_online_result'
+/** The last round of a table on this device: its local session, and the result screen's extras. */
+type Kept = { tableId: string; sessionId: string | null; roundId: string | null; outcome: Outcome | null }
+
+function readKept(): Kept | null {
+  try {
+    return JSON.parse(localStorage.getItem(RESULT_KEY) || 'null') as Kept | null
+  } catch {
+    return null
+  }
+}
+
+type Stats = { key: string; totals: Map<string, TableTotals>; balances: Record<string, number> }
+
+/** Schnauz Go over the server: several devices, one table. For now only in test mode. */
+export default function OnlineGo({ players, season, onBack, onBots }: { players: Player[]; season: Season | null; onBack: () => void; onBots: () => void }) {
+  const supabase = createClient()
+  const go = useServerGo()
+  const { table, me } = go
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
+  const [resultFor, setResultFor] = useState<string | null>(null)
+  /** Finished round I have already left for the lobby. */
+  const [closed, setClosed] = useState<string | null>(null)
+  const [coinRain, setCoinRain] = useState(false)
+  const [kept, setKeptState] = useState(readKept)
+  const [saved, setSaved] = useState(0)
+  const [stats, setStats] = useState<Stats | null>(null)
+
+  const setKept = useCallback((k: Kept) => {
+    setKeptState(k)
+    try {
+      localStorage.setItem(RESULT_KEY, JSON.stringify(k))
+    } catch {
+      /* the result screen then works without streaks after a reload */
+    }
+  }, [])
+
+  const { send: sendCommand } = go
+  const send = useCallback(async (c: CommandInput) => {
+    const error = await sendCommand(c)
+    if (error) setToast(t => ({ id: (t?.id ?? 0) + 1, text: serverText(error) }))
+    return error
+  }, [sendCommand])
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 4000)
+    return () => clearTimeout(t)
+  }, [toast])
+
+  const byId = useMemo(() => new Map(players.map(p => [p.id, p])), [players])
+  const bots = useMemo(() => new Set(table?.seats.filter(s => s.isBot).map(s => s.playerId)), [table])
+  const round = table?.round ?? null
+  const record = table?.record ?? null
+  const mine = kept && table && kept.tableId === table.id ? kept : null
+  const ids = round ? round.players.map(p => p.id).join(',') : ''
+
+  // Streaks and balances from this device's test data, as at the bot table.
+  const statsKey = `${ids}|${season?.id ?? ''}|${saved}`
+  useEffect(() => {
+    if (!ids || !season) return
+    let cancelled = false
+    Promise.all([computePlayerTotals(supabase, ids.split(',')), computeSeasonBalances(supabase, season.id)])
+      .then(([totals, balances]) => { if (!cancelled) setStats({ key: statsKey, totals, balances }) })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [supabase, statsKey, ids, season])
+
+  // Test table: the finished round goes into the local test data only, never to the server's statistics.
+  const ready = stats?.key === statsKey ? stats : null
+  const outcome = record && mine?.roundId === record.round.go_round_id ? mine.outcome : null
+  const tableId = table?.id
+  const sessionId = mine?.sessionId ?? null
+  useEffect(() => {
+    if (!record || !table?.isTest || !tableId || !season || !ready || outcome) return
+    const roundId = record.round.go_round_id
+    const known = readKept() // another tab of this device may have been faster
+    const extras = known?.roundId === roundId && known.outcome
+      ? known.outcome
+      : roundOutcome(record, ready.totals, ready.balances, id => byId.get(id)?.name ?? '?')
+    let cancelled = false
+    saveTestRound(record, { seasonId: season.id, sessionId })
+      .then(s => {
+        if (cancelled) return
+        setKept({ tableId, sessionId: s, roundId, outcome: extras })
+        setSaved(n => n + 1)
+      })
+      .catch(e => { if (!cancelled) setToast({ id: 0, text: e instanceof Error ? e.message : 'Runde konnte nicht gespeichert werden' }) })
+    return () => { cancelled = true }
+  }, [record, table?.isTest, tableId, season, ready, outcome, sessionId, byId, setKept])
+
+  const { noobSigns, rainClouds } = useSessionMarks(sessionId, table?.running ? (round?.id ?? null) : null, `${saved}`)
+
+  if (!go.loaded) return <div className="flex h-full items-center justify-center text-[#7C7461]">Verbinde …</div>
+  if (go.blocked) {
+    return (
+      <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center px-6 text-center">
+        <p className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#23201A]">Noch nicht so weit</p>
+        <p className="mt-2 text-[#5F5746]">{serverText(go.blocked)}</p>
+        <button onClick={onBots} className="mt-6 min-h-12 rounded-2xl bg-[#2E6B3A] px-6 font-semibold text-white">Gegen Bots spielen</button>
+        <button onClick={onBack} className="mt-2 min-h-11 px-6 text-sm font-semibold text-[#5F5746]">Zurück</button>
+      </div>
+    )
+  }
+
+  const nameOf = (id: string) => byId.get(id)?.name ?? '?'
+  const meNow = round?.players.find(p => p.id === me)
+  const finished = round?.phase === 'finished' ? round : null
+  // Everybody sees a running round; a finished one stays for those who played until they go on.
+  const playing = !!table && !!round && (table.running || (!!meNow && closed !== round.id))
+  const waiting = round?.phase !== 'handover' ? null
+    : !meNow || meNow.out ? ''
+    : table!.ready.includes(meNow.id)
+    ? listNames(round.players.filter(p => !p.out && !p.away && !bots.has(p.id) && !table!.ready.includes(p.id)).map(p => nameOf(p.id)))
+    : null
+
+  const toLobby = () => {
+    setResultFor(null)
+    setCoinRain(false)
+    if (round) setClosed(round.id)
+  }
+  const isHost = !!me && table?.host === me
+  const resultPlayers: RoundPlayer[] = record && finished
+    ? record.players.map(p => ({ ...p, id: p.player_id, round_id: finished.id, player: byId.get(p.player_id) }))
+    : []
+
+  return (
+    <div className="relative h-full">
+      {playing ? (
+        <GoGame
+          view={round}
+          players={byId}
+          bots={bots}
+          roundNo={table.roundNo}
+          onAct={action => void send({ cmd: 'act', roundId: round.id, seq: round.log.at(-1)!.seq, action })}
+          onNext={() => {
+            if (!finished) return void send({ cmd: 'ready' })
+            setResultFor(finished.id)
+            feedbackWinner({ firstBlood: table.roundNo === 1 })
+            if (animationsEnabled()) setCoinRain(true)
+          }}
+          onLeave={() => {
+            if (finished) toLobby()
+            else if (!meNow || meNow.out || confirm('Tisch verlassen? Die Runde läuft weiter, deine Züge macht dann die Uhr. Du kannst jederzeit zurückkommen.')) onBack()
+          }}
+          waitingFor={waiting}
+          resultOpen={resultFor === round.id}
+          winStreaks={stats ? new Map([...stats.totals].map(([id, t]) => [id, t.streak])) : undefined}
+          noobSigns={noobSigns}
+          rainClouds={rainClouds}
+        />
+      ) : (
+        <OnlineLobby go={go} send={c => void send(c)} players={players} onBack={onBack} onBots={onBots} />
+      )}
+
+      {playing && meNow?.away && !finished && (
+        <button onClick={() => void send({ cmd: 'back' })} className="absolute inset-0 z-[60] flex flex-col items-center justify-center gap-2 bg-black/60 text-white">
+          <span className="text-4xl">💤</span>
+          <span className="font-[family-name:var(--font-display)] text-2xl font-bold">Du giltst als abwesend</span>
+          <span className="rounded-2xl bg-[#2E6B3A] px-6 py-3 font-semibold">Ich bin wieder da</span>
+        </button>
+      )}
+
+      {!go.online && (
+        <p role="status" className="absolute inset-x-0 top-0 z-[70] mx-auto w-fit rounded-b-xl bg-[#B3261E] px-4 py-1.5 text-sm font-semibold text-white shadow-lg">Keine Verbindung, neuer Versuch …</p>
+      )}
+      {toast && (
+        <p key={toast.id} role="alert" className="absolute inset-x-6 bottom-24 z-[70] mx-auto w-fit max-w-sm rounded-xl bg-[#23201A] px-4 py-2.5 text-center text-sm font-medium text-white shadow-lg">{toast.text}</p>
+      )}
+
+      {finished && record && resultFor === finished.id && (
+        <RoundResultModal
+          winnerId={finished.winner!}
+          winnerStreak={outcome?.winnerStreak ?? 1}
+          players={resultPlayers}
+          sessionBalances={stats?.balances ?? {}}
+          firstBlood={table!.roundNo === 1}
+          storm={stormFor(possibleWin(finished.stake, finished.players.length))}
+          milestones={outcome?.milestones ?? []}
+          newRoundLabel={isHost ? undefined : 'Zum Tisch'}
+          playersLabel="👥 Plätze & Einsatz"
+          endLabel="🚪 Aufstehen"
+          onNewRound={() => {
+            toLobby()
+            if (isHost) void send({ cmd: 'start' })
+          }}
+          onManagePlayers={toLobby}
+          onEndSession={() => {
+            toLobby()
+            void send({ cmd: 'leave' })
+          }}
+        />
+      )}
+      {coinRain && <CoinRain onDone={() => setCoinRain(false)} />}
+    </div>
+  )
+}
