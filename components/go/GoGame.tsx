@@ -11,10 +11,10 @@ import { toMove, type GoAction } from '@/lib/go/engine'
 import type { RoundView } from '@/lib/go/view'
 import type { Player } from '@/types/database'
 import CardFlights from './CardFlights'
-import { IconButton } from './Chat'
 import GoHand, { HAND_HEIGHT, NO_PICK, type Pick } from './GoHand'
 import GoResultSheet from './GoResultSheet'
 import GoTable, { type Stamp } from './GoTable'
+import PauseButton from './PauseButton'
 import { MOVE_COLOR, isThrown } from './moves'
 import { preloadCards } from './PlayingCard'
 import { THROW_MS } from './Showdown'
@@ -142,6 +142,7 @@ export default function GoGame({
   }, [myTurn, rushed, view.handNo])
 
   // Let the last move land before the cards are shown.
+  const pauseButton = onPause && view.phase !== 'finished' ? <PauseButton paused={!!paused} onPause={onPause} /> : null
   const resultKey = view.result ? `${view.id}:${view.handNo}` : null
   const bigMoment = (view.result?.out.length ?? 0) > 0
   const revealMs = isThrown(view.result) ? THROW_MS + 2100 : bigMoment ? 2800 : 2200
@@ -163,7 +164,6 @@ export default function GoGame({
           <span className="rounded-full bg-[#2E6B3A]/10 px-2.5 py-1 text-xs font-bold text-[#2E6B3A] whitespace-nowrap">
             💰 {possibleWin(view.stake, view.players.length)} €
           </span>
-          {onPause && view.phase !== 'finished' && <IconButton label={paused ? 'Weiterspielen' : 'Spiel anhalten'} icon={paused ? '▶️' : '⏸️'} onClick={() => onPause(!paused)} />}
           {tools}
         </div>
       </div>
@@ -189,24 +189,11 @@ export default function GoGame({
       </div>
 
       <div className="shrink-0" style={{ minHeight: HAND_HEIGHT }}>
-        <GoHand view={view} nameOf={nameOf} pick={pick} setPick={setPick} onAct={onAct} onSkip={onSkip} />
+        <GoHand view={view} nameOf={nameOf} pick={pick} setPick={setPick} onAct={onAct} onSkip={onSkip} pausedLeft={paused?.left ?? null} pauseButton={pauseButton} />
       </div>
 
-      {view.result && revealed === resultKey && !resultOpen && <GoResultSheet view={view} nameOf={nameOf} onNext={onNext} waitingFor={waitingFor} />}
+      {view.result && revealed === resultKey && !resultOpen && <GoResultSheet view={view} nameOf={nameOf} onNext={onNext} waitingFor={waitingFor} paused={!!paused} pauseButton={pauseButton} />}
       <CardFlights flights={flights} />
-
-      {/* Table and cards stay visible, but nothing can be played. The header stays usable. */}
-      {paused && view.phase !== 'finished' && (
-        <div className="absolute inset-x-0 bottom-0 top-12 z-[56] flex items-end bg-black/25 p-3">
-          <div role="status" className="w-full rounded-3xl border-2 border-white bg-[#23201A] px-4 pt-3 pb-4 text-center text-white shadow-2xl">
-            <p className="font-[family-name:var(--font-display)] text-2xl font-bold">⏸️ Pause</p>
-            <p className="mt-0.5 text-sm text-white/85">
-              {paused.by ? `${paused.by === view.me ? 'Du hast' : `${nameOf(paused.by)} hat`} angehalten. ` : ''}Die Uhr steht, noch {Math.ceil(paused.left / 1000)} Sekunden.
-            </p>
-            {onPause && <button onClick={() => onPause(false)} className="mt-3 min-h-12 w-full rounded-2xl bg-[#2E6B3A] text-base font-bold">▶ Weiterspielen</button>}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

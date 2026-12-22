@@ -21,6 +21,10 @@ type Props = {
   pick: Pick
   setPick: (p: Pick) => void
   onAct: (a: GoAction) => void
+  /** The clock stands still with so many ms left; nothing can be played then. */
+  pausedLeft: number | null
+  /** Small button beside the clock (test mode). */
+  pauseButton: React.ReactNode
   /** I'm out: play the rest quickly (against bots only). */
   onSkip?: () => void
 }
@@ -32,13 +36,14 @@ const BUTTON_H = 'clamp(42px, 6.6dvh, 58px)'
 /** Same height in every phase, so the table above never jumps. */
 export const HAND_HEIGHT = `calc(${CARD_H} + 2 * ${BUTTON_H} + 114px)`
 
-/** My time left as a big number, right beside my portrait. */
-function MyClock({ deadline }: { deadline: number }) {
-  const left = useSeconds(deadline)
+/** My time left as a big number, right beside my portrait; stands still during a break. */
+function MyClock({ deadline, pausedLeft }: { deadline: number | null; pausedLeft: number | null }) {
+  const running = useSeconds(deadline)
+  const left = pausedLeft === null ? running : Math.ceil(pausedLeft / 1000)
   if (left === null) return null
   return (
     <span
-      className={`flex h-9 min-w-[58px] items-center justify-center rounded-full px-3 text-xl font-black leading-none tabular-nums text-white shadow ${left <= 10 ? 'go-hurry' : ''}`}
+      className={`flex h-9 min-w-[52px] items-center justify-center rounded-full px-2 text-xl font-black leading-none tabular-nums text-white shadow ${pausedLeft === null && left <= 10 ? 'go-hurry' : ''}`}
       style={{ background: clockColor(left) }}
       role="timer"
       aria-label={`Noch ${left} Sekunden`}
@@ -65,22 +70,32 @@ function ClockBar({ deadline }: { deadline: number | null }) {
 }
 
 /** Line above the cards: whose turn, what my cards are worth, my lives, my time. */
-function StatusRow({ text, mine, value, lives, deadline }: { text: string; mine: boolean; value: string | null; lives?: React.ReactNode; deadline: number | null }) {
+function StatusRow({ text, mine, value, lives, deadline, pausedLeft, pauseButton }: {
+  text: string
+  /** It's my move: the clock is mine. */
+  mine: boolean
+  value: string | null
+  lives?: React.ReactNode
+  deadline: number | null
+  pausedLeft: number | null
+  pauseButton: React.ReactNode
+}) {
   return (
     <>
       {/* My portrait belongs to the table (GoTable) and hangs into the gap in the middle. */}
       <div className="flex items-center" style={{ height: MY_AVATAR + 8, gap: MY_AVATAR + 32 }}>
-        <p className={`min-w-0 flex-1 text-center font-extrabold leading-tight ${mine ? 'text-lg text-[#1E7A35]' : 'line-clamp-2 text-[15px] text-[#5F5746]'}`} role="status">{text}</p>
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
-          {deadline && <MyClock deadline={deadline} />}
-          <div className="flex flex-col items-center gap-1">
-            {value && (
-              <p className="whitespace-nowrap text-xs leading-none text-[#5F5746]">
-                {/^\d/.test(value) && 'Wert '}<span className={`font-extrabold leading-none text-[#23201A] ${/^\d/.test(value) ? 'text-xl' : 'text-base'}`}>{value}</span>
-              </p>
-            )}
-            {lives}
-          </div>
+        <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
+          <p className={`text-center font-extrabold leading-tight ${mine ? 'text-lg text-[#1E7A35]' : 'line-clamp-2 text-[15px] text-[#5F5746]'}`} role="status">{text}</p>
+          {lives}
+        </div>
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5">
+          {mine && <MyClock deadline={deadline} pausedLeft={pausedLeft} />}
+          {pauseButton}
+          {value && (
+            <p className="whitespace-nowrap text-center text-[11px] leading-none text-[#5F5746]">
+              Wert<span className={`mt-0.5 block font-extrabold leading-none text-[#23201A] ${/^\d/.test(value) ? 'text-xl' : 'text-sm'}`}>{value}</span>
+            </p>
+          )}
         </div>
       </div>
       <ClockBar deadline={deadline} />
@@ -103,7 +118,8 @@ function chosen(view: RoundView, pick: Pick): { action: GoAction & { type: Move 
   }
 }
 
-export default function GoHand({ view, nameOf, pick, setPick, onAct, onSkip }: Props) {
+export default function GoHand({ view, nameOf, pick, setPick, onAct, pausedLeft, pauseButton, onSkip }: Props) {
+  const paused = pausedLeft !== null
   const me = view.players.find(p => p.id === view.me)
   const mover = toMove(view)
   if (!me) {
@@ -123,6 +139,7 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, onSkip }: P
         <p className="text-sm text-[#7C7461] mt-1">
           {mover ? `${nameOf(mover)} ist dran.` : 'Schau den anderen zu, bis die Runde fertig ist.'}
         </p>
+        {pauseButton && <div className="mt-2 flex justify-center">{pauseButton}</div>}
         {onSkip && (
           <button onClick={onSkip} className="mt-3 rounded-xl border border-[#E4D9BF] bg-[#FFFDF7] px-4 py-2.5 text-sm font-semibold text-[#23201A]">
             ⏩ Schnell zu Ende spielen
@@ -137,7 +154,7 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, onSkip }: P
     const seen = view.packets!.seen
     return (
       <div className="px-3 pt-0.5 pb-3">
-        <StatusRow text={seen ? 'Behalten?' : 'Du gibst!'} mine value={seen && scoreLabel(scoreHand(seen))} deadline={view.deadline} />
+        <StatusRow text={paused ? 'Pause' : seen ? 'Behalten?' : 'Du gibst!'} mine value={seen && scoreLabel(scoreHand(seen))} deadline={view.deadline} pausedLeft={pausedLeft} pauseButton={pauseButton} />
         {seen ? (
           <>
             <div className="mt-2 flex justify-center gap-2">
@@ -148,8 +165,8 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, onSkip }: P
               ))}
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <button onClick={() => onAct({ type: 'keep' })} className="rounded-2xl bg-[#2E6B3A] px-2 text-base font-bold text-white shadow-md" style={{ height: BUTTON_H }}>Behalten</button>
-              <button onClick={() => onAct({ type: 'lay' })} className="rounded-2xl bg-[#A35A00] px-2 text-base font-bold text-white shadow-md" style={{ height: BUTTON_H }}>In die Mitte legen</button>
+              <button disabled={paused} onClick={() => onAct({ type: 'keep' })} className="disabled:opacity-45 rounded-2xl bg-[#2E6B3A] px-2 text-base font-bold text-white shadow-md" style={{ height: BUTTON_H }}>Behalten</button>
+              <button disabled={paused} onClick={() => onAct({ type: 'lay' })} className="disabled:opacity-45 rounded-2xl bg-[#A35A00] px-2 text-base font-bold text-white shadow-md" style={{ height: BUTTON_H }}>In die Mitte legen</button>
             </div>
             <p className="mt-2 text-center text-[13px] text-[#5F5746]">Legst du sie hin, spielst du mit dem anderen Kartenstapel.</p>
           </>
@@ -157,7 +174,7 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, onSkip }: P
           <>
             <div className="mt-2 flex justify-center gap-6">
               {([0, 1] as const).map(k => (
-                <button key={k} onClick={() => onAct({ type: 'look', packet: k })} aria-label={`Kartenstapel ${k + 1} ansehen`} className="relative active:scale-95 transition-transform" style={{ width: `calc(${CARD_W} + 20px)`, height: `calc(${CARD_H} + 10px)` }}>
+                <button key={k} disabled={paused} onClick={() => onAct({ type: 'look', packet: k })} aria-label={`Kartenstapel ${k + 1} ansehen`} className="relative active:scale-95 transition-transform" style={{ width: `calc(${CARD_W} + 20px)`, height: `calc(${CARD_H} + 10px)` }}>
                   {[0, 1, 2].map(i => (
                     <span key={i} className="absolute" style={{ ...CARD_BOX, left: i * 10, top: i * 5, boxShadow: '0 2px 6px rgba(0,0,0,0.45)' }}><PlayingCard card={null} /></span>
                   ))}
@@ -172,12 +189,13 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, onSkip }: P
   }
 
   // ---- Normal play ----
-  const canPlay = myMove && view.phase === 'turn'
+  const canPlay = myMove && view.phase === 'turn' && !paused
   const choice = canPlay ? chosen(view, pick) : null
   // Feuer or Schnauz: my cards have just been thrown into the middle.
   const thrown = isThrown(view.result) && view.result!.by.includes(me.id)
   const status =
-    view.phase === 'dealer' ? `${nameOf(view.dealer)} gibt.`
+    paused ? 'Pause'
+    : view.phase === 'dealer' ? `${nameOf(view.dealer)} gibt.`
       : !mover ? (isThrown(view.result) ? '' : 'Aufgedeckt!')
         : !myMove ? `${nameOf(mover)} ist dran.`
           : view.knockedBy ? 'Letzter Zug!' : 'Du bist dran!'
@@ -211,10 +229,12 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, onSkip }: P
     <div className="px-3 pt-0.5 pb-3">
       <StatusRow
         text={status}
-        mine={canPlay}
+        mine={myMove && view.phase === 'turn'}
         value={view.score && !thrown ? scoreLabel(view.score) : null}
         lives={<Lives p={me} size={12} />}
         deadline={myMove ? view.deadline : null}
+        pausedLeft={pausedLeft}
+        pauseButton={pauseButton}
       />
 
       <div className="mt-2 flex justify-center">
@@ -264,7 +284,7 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, onSkip }: P
           </>
         ) : (
           <span className="block text-[13px] font-medium">
-            {pick.hint ?? (canPlay ? 'Eine Handkarte und eine Karte der Mitte antippen' : 'Gleich geht es weiter')}
+            {pick.hint ?? (canPlay ? 'Eine Handkarte und eine Karte der Mitte antippen' : paused ? 'Das Spiel ist angehalten' : 'Gleich geht es weiter')}
           </span>
         )}
       </button>
