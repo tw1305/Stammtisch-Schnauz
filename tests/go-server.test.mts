@@ -243,6 +243,53 @@ test('Zeit: Nur die Uhr des Servers zählt, dreimal zu spät heißt abwesend, Zu
   assert.equal(r.table!.round!.deadline, clock.now + TURN_MS)
 })
 
+test('Pause: Die Uhr steht, niemand zieht, danach geht es mit der Restzeit weiter; nur am Test-Tisch', async () => {
+  const { playing, act, send, look, good, clock, join } = setup()
+  const { tokens } = await playing([A, B])
+  clock.now += 12_000
+  assert.equal((await send(await join(D), { cmd: 'pause', on: true })).error, 'notSeated')
+  let r = await good(send(tokens[B], { cmd: 'pause', on: true }))
+  assert.deepEqual([r.table!.paused, r.table!.round!.deadline, r.table!.dueAt], [{ by: B, left: TURN_MS - 12_000 }, null, null])
+  const { version } = r.table!
+  clock.now += 10 * 60_000
+  for (const t of Object.values(tokens)) await look(t)
+  r = await look(tokens[A])
+  assert.deepEqual([r.table!.version, r.table!.round!.phase], [version, 'dealer'], 'der Server zieht nicht')
+  assert.equal((await act(tokens[A], { type: 'look', packet: 0 })).error, 'paused')
+  assert.equal((await send(tokens[A], { cmd: 'back' })).error, 'paused')
+  r = await good(send(tokens[A], { cmd: 'pause', on: false }))
+  assert.deepEqual([r.table!.paused, r.table!.round!.deadline], [null, clock.now + TURN_MS - 12_000])
+  await good(act(tokens[A], { type: 'look', packet: 0 }))
+
+  const live = setup({ live: true, isTest: false })
+  const game = await live.playing([A, B])
+  assert.equal((await live.send(game.tokens[A], { cmd: 'pause', on: true })).error, 'badRequest')
+})
+
+test('Pause: Auch Bots und die Übersicht nach dem Blatt warten', async () => {
+  const { send, join, good, look, clock } = setup()
+  const a = await join(A)
+  await good(send(a, { cmd: 'open', stake: 3 }))
+  await good(send(a, { cmd: 'addBot' }))
+  let r = await good(send(a, { cmd: 'start' }))
+  const due = () => r.table!.dueAt!
+  for (const phase of ['turn', 'handover'] as const) {
+    for (let i = 0; i < 400; i++) {
+      const g = r.table!.round!
+      if (g.phase === phase && (phase === 'handover' || g.turn !== A)) break
+      clock.now = due()
+      r = await look(a)
+    }
+    const left = due() - clock.now
+    await good(send(a, { cmd: 'pause', on: true }))
+    clock.now += 60_000
+    const before = (await look(a)).table!.version
+    assert.equal((await look(a)).table!.version, before)
+    r = await good(send(a, { cmd: 'pause', on: false }))
+    assert.equal(due() - clock.now, left, phase)
+  }
+})
+
 test('30 Minuten niemand da: Der Tisch wird geschlossen, die Runde zählt nicht', async () => {
   const { playing, look, clock, send, good, store } = setup()
   const { tokens } = await playing([A, B])
@@ -394,7 +441,7 @@ test('Eingaben: Nur bekannte Befehle mit gültigen Werten kommen durch', () => {
   const id = uuid(1)
   for (const bad of [
     null, 'x', [], {}, { id, cmd: 'gewinnen' }, { cmd: 'start' }, { id: '1', cmd: 'start' }, { id, cmd: 'open' }, { id, cmd: 'open', stake: 0 },
-    { id, cmd: 'open', stake: 1.5 }, { id, cmd: 'open', stake: 1e9 }, { id, cmd: 'sit', seat: 8 }, { id, cmd: 'sit', seat: '1' }, { id, cmd: 'level', level: 'schwer' },
+    { id, cmd: 'open', stake: 1.5 }, { id, cmd: 'open', stake: 1e9 }, { id, cmd: 'sit', seat: 8 }, { id, cmd: 'sit', seat: '1' }, { id, cmd: 'level', level: 'schwer' }, { id, cmd: 'pause' },
     { id, cmd: 'act', roundId: id, seq: 1 }, { id, cmd: 'act', roundId: id, seq: 1, action: { type: 'swapOne', handIndex: 3, middleIndex: 0 } },
     { id, cmd: 'act', roundId: id, seq: 1, action: { type: 'look', packet: 2 } }, { id, cmd: 'act', roundId: 'x', seq: 1, action: { type: 'knock' } },
   ]) assert.equal(parseCommand(bad), null, JSON.stringify(bad))

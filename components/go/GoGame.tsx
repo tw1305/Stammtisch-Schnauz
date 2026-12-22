@@ -11,6 +11,7 @@ import { toMove, type GoAction } from '@/lib/go/engine'
 import type { RoundView } from '@/lib/go/view'
 import type { Player } from '@/types/database'
 import CardFlights from './CardFlights'
+import { IconButton } from './Chat'
 import GoHand, { HAND_HEIGHT, NO_PICK, type Pick } from './GoHand'
 import GoResultSheet from './GoResultSheet'
 import GoTable, { type Stamp } from './GoTable'
@@ -31,6 +32,10 @@ type Props = {
   onSkip?: () => void
   /** Online: I've done my part for the next hand, these players haven't yet ("" if it isn't up to them). */
   waitingFor?: string | null
+  /** Test mode: stops the clock and lets it go on. Missing where that isn't possible. */
+  onPause?: (on: boolean) => void
+  /** The clock stands still: ms left, and who stopped it (online). */
+  paused?: { left: number; by?: string } | null
   /** Moves are being rushed through: no sounds, announcements across the table or flying cards. */
   rushed?: boolean
   tools?: React.ReactNode
@@ -43,7 +48,7 @@ type Props = {
 }
 
 export default function GoGame({
-  view, players, bots, roundNo, onAct, onNext, onLeave, onSkip, waitingFor = null, rushed = false, tools, resultOpen, reactions, winStreaks, noobSigns, rainClouds,
+  view, players, bots, roundNo, onAct, onNext, onLeave, onSkip, waitingFor = null, onPause, paused = null, rushed = false, tools, resultOpen, reactions, winStreaks, noobSigns, rainClouds,
 }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const { flights, fly } = useCardFlights(root, view.me)
@@ -152,12 +157,13 @@ export default function GoGame({
         <div className="flex items-center gap-1.5 min-w-0">
           <button onClick={onLeave} aria-label="Tisch verlassen" className="w-9 h-9 shrink-0 rounded-full text-2xl leading-none text-[#23201A]">‹</button>
           <span className="font-[family-name:var(--font-display)] font-bold text-lg text-[#23201A] truncate">Runde {roundNo}</span>
-          <span className="text-xs text-[#7C7461] whitespace-nowrap">Blatt {view.handNo}</span>
+          <span className="text-xs text-[#7C7461] whitespace-nowrap max-[379px]:hidden">Blatt {view.handNo}</span>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <span className="rounded-full bg-[#2E6B3A]/10 px-2.5 py-1 text-xs font-bold text-[#2E6B3A] whitespace-nowrap">
             💰 {possibleWin(view.stake, view.players.length)} €
           </span>
+          {onPause && view.phase !== 'finished' && <IconButton label={paused ? 'Weiterspielen' : 'Spiel anhalten'} icon={paused ? '▶️' : '⏸️'} onClick={() => onPause(!paused)} />}
           {tools}
         </div>
       </div>
@@ -188,6 +194,19 @@ export default function GoGame({
 
       {view.result && revealed === resultKey && !resultOpen && <GoResultSheet view={view} nameOf={nameOf} onNext={onNext} waitingFor={waitingFor} />}
       <CardFlights flights={flights} />
+
+      {/* Table and cards stay visible, but nothing can be played. The header stays usable. */}
+      {paused && view.phase !== 'finished' && (
+        <div className="absolute inset-x-0 bottom-0 top-12 z-[56] flex items-end bg-black/25 p-3">
+          <div role="status" className="w-full rounded-3xl border-2 border-white bg-[#23201A] px-4 pt-3 pb-4 text-center text-white shadow-2xl">
+            <p className="font-[family-name:var(--font-display)] text-2xl font-bold">⏸️ Pause</p>
+            <p className="mt-0.5 text-sm text-white/85">
+              {paused.by ? `${paused.by === view.me ? 'Du hast' : `${nameOf(paused.by)} hat`} angehalten. ` : ''}Die Uhr steht, noch {Math.ceil(paused.left / 1000)} Sekunden.
+            </p>
+            {onPause && <button onClick={() => onPause(false)} className="mt-3 min-h-12 w-full rounded-2xl bg-[#2E6B3A] text-base font-bold">▶ Weiterspielen</button>}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

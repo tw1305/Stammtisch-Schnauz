@@ -235,6 +235,7 @@ Alle `go_`-Tabellen: RLS an, keine Policy, zusätzlich `REVOKE ALL` für `anon` 
 - Läuft über den echten Server mit `is_test = true`. Ich öffne mehrere Tabs oder Handys als verschiedene Spieler, leere Plätze füllen Bots auf dem Server.
 - Der Testmodus-Client schaltet Realtime ab. Lege für Schnauz Go einen eigenen Realtime-Client an, statt `createTestClient` umzubauen.
 - Knöpfe zum Trennen der Verbindung und zum Löschen des Test-Tisches.
+- Pause-Knopf ⏸️ am Tisch (auch gegen Bots): Uhr und Bots stehen still, danach geht es mit der Restzeit weiter. Jeder am Tisch darf anhalten und weiterspielen. An echten Tischen lehnt der Server das ab.
 
 ### 8.4 Automatische Tests
 

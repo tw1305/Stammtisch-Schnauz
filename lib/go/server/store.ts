@@ -25,6 +25,8 @@ export type GoTable = {
     /** When the bot whose turn it is will move. */
     botAt: number | null
     ready: string[]
+    /** Test tables: who has stopped the clock, and when. Missing in tables from before. */
+    paused?: { by: string; at: number } | null
     /** Ids of the latest commands. */
     recent: string[]
     /** Id of the last round written to the statistics. */

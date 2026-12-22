@@ -68,7 +68,7 @@ export function advance(t: GoTable, ctx: Ctx): GoTable {
   const seen = Math.max(0, ...t.seats.filter(s => !s.isBot).map(s => s.lastSeen))
   if (ctx.now - seen >= ABANDONED_AFTER_MS) return close(t)
   const r = t.state.round
-  if (!r || !isRunning(t)) return t
+  if (!r || !isRunning(t) || t.state.paused) return t
 
   if (r.phase === 'handover') {
     if (ctx.now < r.deadline! && !allReady(t, r)) return t
@@ -89,7 +89,7 @@ export function advance(t: GoTable, ctx: Ctx): GoTable {
 
 /** Closes the table. A finished round stays, in case it still has to be written to the statistics. */
 function close(t: GoTable): GoTable {
-  return edit(t, { round: isRunning(t) ? null : t.state.round, botAt: null, ready: [] }, { status: 'closed' })
+  return edit(t, { round: isRunning(t) ? null : t.state.round, botAt: null, ready: [], paused: null }, { status: 'closed' })
 }
 
 function start(t: GoTable, playerId: string, roundId: string, ctx: Ctx): Change {
@@ -125,6 +125,21 @@ function leave(t: GoTable, playerId: string, now: number): Change {
   return done(edit(t, { host }, { seats }))
 }
 
+/** Stops the clock, or lets it go on with exactly the time that was left. */
+function pause(t: GoTable, playerId: string, on: boolean, now: number): Change {
+  const { round, botAt, paused } = t.state
+  if (!t.isTest) return fail('badRequest')
+  if (!round || !isRunning(t)) return fail('noRound')
+  if (on === !!paused) return done(t)
+  if (!paused) return done(edit(t, { paused: { by: playerId, at: now } }))
+  const gone = now - paused.at
+  return done(edit(t, {
+    paused: null,
+    round: { ...round, deadline: round.deadline && round.deadline + gone },
+    botAt: botAt && botAt + gone,
+  }))
+}
+
 /** `profiles`: everybody a bot may play as. `newId`: id for a new round. */
 export function runCommand(t: GoTable, playerId: string, c: GoCommand, env: Ctx & { profiles: string[]; newId: string }): Change {
   const { round } = t.state
@@ -132,6 +147,7 @@ export function runCommand(t: GoTable, playerId: string, c: GoCommand, env: Ctx 
   if (c.cmd === 'sit') return sit(t, playerId, c.seat, env.now)
   if (!seatOf(t, playerId)) return fail('notSeated')
   const host = hostOf(t, env.now) === playerId
+  if (t.state.paused && (c.cmd === 'act' || c.cmd === 'ready' || c.cmd === 'back')) return fail('paused')
 
   switch (c.cmd) {
     case 'leave':
@@ -171,6 +187,8 @@ export function runCommand(t: GoTable, playerId: string, c: GoCommand, env: Ctx 
       const next = markPresent(round, playerId, env)
       return done(next === round ? t : withRound(t, next, env))
     }
+    case 'pause':
+      return pause(t, playerId, c.on, env.now)
     case 'close':
       if (!t.isTest && (!host || isRunning(t))) return fail(host ? 'roundRunning' : 'notHost')
       return isUnsaved(t) ? fail('notSaved') : done(close(t))
@@ -180,15 +198,18 @@ export function runCommand(t: GoTable, playerId: string, c: GoCommand, env: Ctx 
 /** What this player (or, with null, a spectator) may know about the table. */
 export function tableView(t: GoTable, playerId: string | null, now: number): TableView {
   const { round, botAt, level, roundNo, ready } = t.state
+  const paused = isRunning(t) ? t.state.paused : null
+  const view = round && viewFor(round, playerId)
   return {
     id: t.id, version: t.version, isTest: t.isTest, stake: t.stake, level, roundNo, ready,
     seats: bySeat(t.seats).map(s => ({ playerId: s.playerId, seat: s.seat, isBot: s.isBot, online: isOnline(s, now) })),
     host: hostOf(t, now),
     running: isRunning(t),
-    round: round && viewFor(round, playerId),
+    round: view && paused ? { ...view, deadline: null } : view,
+    paused: paused ? { by: paused.by, left: Math.max(0, round!.deadline! - paused.at) } : null,
     record: round?.phase === 'finished' ? toRoundRecord(round) : null,
     saved: !!round && t.state.recorded === round.id,
     sessionId: t.sessionId,
-    dueAt: !isRunning(t) ? null : botAt ?? round!.deadline! + (round!.phase === 'handover' ? 0 : LATE_MS),
+    dueAt: !isRunning(t) || paused ? null : botAt ?? round!.deadline! + (round!.phase === 'handover' ? 0 : LATE_MS),
   }
 }

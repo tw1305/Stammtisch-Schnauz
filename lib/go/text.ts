@@ -43,6 +43,7 @@ const SERVER_TEXT: Record<Exclude<ServerError, GoError>, string> = {
   noRound: 'Es läuft gerade keine Runde.',
   tooFew: 'Es müssen mindestens zwei Spieler da sein.',
   tableFull: 'Der Tisch ist voll.',
+  paused: 'Das Spiel ist gerade angehalten.',
   outdated: 'Da war schon jemand schneller. Schau nochmal auf den Tisch.',
   noSeason: 'Keine aktive Season. Lege zuerst unter „Seasons“ eine an.',
   badMessage: 'Diese Nachricht geht nicht. Höchstens 200 Zeichen.',

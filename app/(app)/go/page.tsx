@@ -203,6 +203,8 @@ function LocalGo({ players, season, onOnline }: { players: Player[]; season: Sea
         }}
         onSkip={go.autoplay ? undefined : () => go.setAutoplay(true)}
         rushed={go.autoplay}
+        onPause={go.setPaused}
+        paused={go.paused}
         resultOpen={showResult}
         winStreaks={stats ? new Map([...stats.totals].map(([id, t]) => [id, t.streak])) : undefined}
         noobSigns={noobSigns}

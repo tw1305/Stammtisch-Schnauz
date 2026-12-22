@@ -31,6 +31,8 @@ export function parseCommand(v: unknown): GoCommand | null {
       return isInt(v.stake, 1, MAX_STAKE) ? { id, cmd: v.cmd, stake: v.stake } : null
     case 'sit':
       return isInt(v.seat, 0, SEATS - 1) ? { id, cmd: 'sit', seat: v.seat } : null
+    case 'pause':
+      return typeof v.on === 'boolean' ? { id, cmd: 'pause', on: v.on } : null
     case 'removeBot':
       return isUuid(v.playerId) ? { id, cmd: 'removeBot', playerId: v.playerId } : null
     case 'level':

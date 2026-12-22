@@ -30,7 +30,7 @@ export const PATCH_NOTES: PatchNote[] = [
       { type: 'neu', text: '30 Sekunden pro Zug mit gut sichtbarer Uhr am eigenen Profilbild und nach jedem Blatt eine Übersicht mit allen Karten und Punkten.' },
       { type: 'neu', text: 'Online-Tisch als Vorschau im Testmodus: Profil wählen, eigene vierstellige PIN festlegen, hinsetzen und mit mehreren Handys an einem Tisch spielen. Der Server mischt und achtet auf die Regeln. Jeder Zug erscheint sofort bei allen, dazu gibt es Emojis und einen Chat am Tisch 💬.' },
       { type: 'neu', text: 'Statistik mit Filter: Alle, Am Tisch oder Online. In der Season-Übersicht sind Online-Sessions mit 🌐 gekennzeichnet.' },
-      { type: 'neu', text: 'Testpanel 🧪 am Schnauz-Go-Tisch: Stärke und Tempo der Bots, die Runde automatisch zu Ende spielen und zwölf vorbereitete Situationen wie Feuer, Gleichstand oder ein voller Tisch.' },
+      { type: 'neu', text: 'Testpanel 🧪 am Schnauz-Go-Tisch: Stärke und Tempo der Bots, das Spiel anhalten ⏸️, die Runde automatisch zu Ende spielen und zwölf vorbereitete Situationen wie Feuer, Gleichstand oder ein voller Tisch.' },
     ],
   },
   {

@@ -237,6 +237,8 @@ export default function OnlineGo({ players, season, onBack, onBots }: { players:
             else if (!meNow || meNow.out || confirm('Tisch verlassen? Die Runde läuft weiter, deine Züge macht dann die Uhr. Du kannst jederzeit zurückkommen.')) onBack()
           }}
           waitingFor={waiting}
+          onPause={table.isTest && seated ? on => void send({ cmd: 'pause', on }) : undefined}
+          paused={table.paused}
           resultOpen={resultFor === round.id}
           reactions={reactions}
           tools={
@@ -262,7 +264,7 @@ export default function OnlineGo({ players, season, onBack, onBots }: { players:
       )}
       {open === 'test' && <OnlineTestPanel go={go} send={c => void send(c)} onClose={() => setOpen(null)} />}
 
-      {playing && meNow?.away && !finished && (
+      {playing && meNow?.away && !finished && !table.paused && (
         <button onClick={() => void send({ cmd: 'back' })} className="absolute inset-0 z-[60] flex flex-col items-center justify-center gap-2 bg-black/60 text-white">
           <span className="text-4xl">💤</span>
           <span className="font-[family-name:var(--font-display)] text-2xl font-bold">Du giltst als abwesend</span>

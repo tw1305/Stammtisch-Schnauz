@@ -18,6 +18,8 @@ export type GoCommand = { id: string } & (
   | { cmd: 'act'; roundId: string; seq: number; action: GoAction }
   | { cmd: 'ready' }
   | { cmd: 'back' }
+  /** Stops or restarts the clock; only at test tables. */
+  | { cmd: 'pause'; on: boolean }
   | { cmd: 'close' }
 )
 export type CommandInput = GoCommand extends infer C ? (C extends GoCommand ? Omit<C, 'id'> : never) : never
@@ -29,7 +31,7 @@ export type ServerError =
   | 'notConfigured' | 'notLive' | 'badRequest' | 'busy' | 'failed'
   | 'login' | 'unknownProfile' | 'noPin' | 'pinExists' | 'badPin' | 'wrongPin' | 'pinLocked' | 'badAdminCode' | 'noAdminCode'
   | 'noTable' | 'tableOpen' | 'notSeated' | 'seatTaken' | 'notHost' | 'roundRunning' | 'noRound' | 'tooFew' | 'tableFull'
-  | 'outdated' | 'noSeason' | 'notSaved' | 'badMessage' | 'tooFast'
+  | 'paused' | 'outdated' | 'noSeason' | 'notSaved' | 'badMessage' | 'tooFast'
 
 export type SeatView = { playerId: string; seat: number; isBot: boolean; online: boolean }
 
@@ -45,6 +47,8 @@ export type TableView = {
   /** Cards are being played; otherwise players may come and go. */
   running: boolean
   round: RoundView | null
+  /** The clock stands still (the round then has no deadline): who stopped it and how much time was left. */
+  paused: { by: string; left: number } | null
   /** Who wants to go on after a hand. */
   ready: string[]
   /** The finished round for result screen and statistics. */

@@ -23,6 +23,8 @@ export type LocalTable = {
   outcome: Outcome | null
   /** What to do in the current test situation. */
   hint: string | null
+  /** The clock stands still since then. */
+  pausedAt?: number | null
 }
 
 export type GoOptions = { level: BotLevel; turbo: boolean }
@@ -60,7 +62,7 @@ function restartClock(r: RoundState): RoundState {
 export function useLocalGo() {
   const [table, setTable] = useState<LocalTable | null>(() => {
     const t = read<LocalTable>(TABLE_KEY)
-    return t?.round ? { ...t, round: restartClock(t.round) } : null
+    return t?.round ? (t.pausedAt ? t : { ...t, round: restartClock(t.round) }) : null
   })
   const [options, setOptionsState] = useState<GoOptions>(() => ({ level: 'normal', turbo: false, ...read<Partial<GoOptions>>(OPTIONS_KEY) }))
   const [autoplay, setAutoplay] = useState(false)
@@ -76,19 +78,20 @@ export function useLocalGo() {
   /** Applies a step if the round hasn't moved on meanwhile. */
   const step = useCallback((from: RoundState, run: (r: RoundState) => StepResult) => {
     const t = current.current
-    if (!t || t.round !== from) return
+    if (!t || t.round !== from || t.pausedAt) return
     const r = run(from)
     if (r.ok) commit({ ...t, round: r.state, hint: r.state.handNo === from.handNo ? t.hint : null })
   }, [commit])
 
   const round = table?.round ?? null
   const me = table?.me ?? null
+  const pausedAt = table?.pausedAt ?? null
 
   // Pause while the app is in the background.
   useEffect(() => {
     const onChange = () => {
       const t = current.current
-      if (!document.hidden && t) commit({ ...t, round: restartClock(t.round) })
+      if (!document.hidden && t && !t.pausedAt) commit({ ...t, round: restartClock(t.round) })
       setHidden(document.hidden)
     }
     document.addEventListener('visibilitychange', onChange)
@@ -97,7 +100,7 @@ export function useLocalGo() {
 
   // Whatever happens next without me: bots, the pause after a hand, my time running out.
   useEffect(() => {
-    if (!round || hidden || round.phase === 'finished') return
+    if (!round || hidden || pausedAt || round.phase === 'finished') return
     const { turbo, level } = options
     const mover = toMove(round)
     const iAmOut = round.players.find(p => p.id === me)?.out
@@ -123,9 +126,12 @@ export function useLocalGo() {
     }
     const t = setTimeout(() => step(round, run), delay)
     return () => clearTimeout(t)
-  }, [round, me, options, autoplay, hidden, step])
+  }, [round, me, options, autoplay, hidden, pausedAt, step])
 
-  const view = useMemo(() => (round ? viewFor(round, me) : null), [round, me])
+  const view = useMemo(() => {
+    const v = round && viewFor(round, me)
+    return v && pausedAt ? { ...v, deadline: null } : v
+  }, [round, me, pausedAt])
 
   return {
     table,
@@ -138,6 +144,15 @@ export function useLocalGo() {
     },
     autoplay,
     setAutoplay,
+    /** Time left while the clock stands still. */
+    paused: pausedAt && round?.deadline ? { left: Math.max(0, round.deadline - pausedAt) } : null,
+    setPaused(on: boolean) {
+      const t = current.current
+      if (!t || t.round.phase === 'finished' || on === !!t.pausedAt) return
+      if (on) return commit({ ...t, pausedAt: Date.now() })
+      const { deadline } = t.round
+      commit({ ...t, pausedAt: null, round: { ...t.round, deadline: deadline && deadline + Date.now() - t.pausedAt! } })
+    },
 
     /** Sits down at a new table (new session). */
     open(cfg: { me: string; bots: string[]; stake: number; seasonId: string }) {
@@ -159,7 +174,7 @@ export function useLocalGo() {
       const ids = [t.me, ...bots]
       const dealerId = t.round.firstOut && ids.includes(t.round.firstOut) ? t.round.firstOut : t.me
       commit({
-        ...t, bots, stake, roundNo: t.roundNo + 1, outcome: null, hint: null,
+        ...t, bots, stake, roundNo: t.roundNo + 1, outcome: null, hint: null, pausedAt: null,
         round: createRound({ id: crypto.randomUUID(), playerIds: ids, dealerId, stake }, ctx()),
       })
     },
@@ -169,7 +184,7 @@ export function useLocalGo() {
       if (!t) return
       setAutoplay(false)
       commit({
-        ...t, bots, outcome: null, hint: s.hint,
+        ...t, bots, outcome: null, hint: s.hint, pausedAt: null,
         roundNo: t.round.phase === 'finished' ? t.roundNo + 1 : t.roundNo,
         round: s.build([t.me, ...bots], ctx(), crypto.randomUUID(), t.stake),
       })
