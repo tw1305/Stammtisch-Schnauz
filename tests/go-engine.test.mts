@@ -6,6 +6,7 @@ import {
   activePlayers, applyAction, applyTimeout, createRound, legalActions, markPresent, startNextHand,
   type Ctx, type GoAction, type GoError, type RoundState, type StepResult,
 } from '../lib/go/engine.ts'
+import { layoutGo } from '../lib/go/table-layout.ts'
 import { cryptoRandomInt, seededRandomInt, shuffle } from '../lib/go/random.ts'
 import { AWAY_TURN_MS, TURN_MS } from '../lib/go/rules.ts'
 import { SCENARIOS, rigRound, type Rig } from '../lib/go/scenarios.ts'
@@ -94,7 +95,7 @@ test('Sieger ist der letzte Verbliebene', () => {
 
 // ---------- 3.3 Dealing ----------
 
-test('Austeilen: jeder 3 Karten, Geber zwei Päckchen, Mitte noch leer', () => {
+test('Austeilen: jeder 3 Karten, Geber zwei Kartenstapel, Mitte noch leer', () => {
   const s = createRound({ id: 'x', playerIds: ['a', 'b', 'c'], dealerId: 'b', stake: 3 }, ctx())
   assert.deepEqual(s.players.map(p => p.hand.length), [3, 0, 3])
   assert.deepEqual(s.packets!.cards.map(p => p.length), [3, 3])
@@ -107,21 +108,21 @@ const PACKETS: [Card[], Card[]] = [['E7', 'E8', 'G9'], ['S7', 'S8', 'H9']]
 const HANDS = { a: ['EK', 'G7', 'S9'], b: ['EO', 'H7', 'S10'] } as Record<string, Card[]>
 
 for (const packet of [0, 1] as const) {
-  test(`Geber schaut Päckchen ${packet + 1} an und behält es: das andere kommt in die Mitte`, () => {
+  test(`Geber schaut Kartenstapel ${packet + 1} an und behält ihn: der andere kommt in die Mitte`, () => {
     let s = act(rig({ packets: PACKETS, hands: HANDS }), 'c', { type: 'look', packet })
     assert.deepEqual(legalActions(s, 'c'), ['keep', 'lay'])
     s = act(s, 'c', { type: 'keep' })
     assert.deepEqual(s.players[2].hand, PACKETS[packet])
     assert.deepEqual(s.middle, PACKETS[1 - packet])
   })
-  test(`Geber legt Päckchen ${packet + 1} in die Mitte: das ungesehene ist seine Hand`, () => {
+  test(`Geber legt Kartenstapel ${packet + 1} in die Mitte: der ungesehene ist seine Hand`, () => {
     const s = act(act(rig({ packets: PACKETS, hands: HANDS }), 'c', { type: 'look', packet }), 'c', { type: 'lay' })
     assert.deepEqual(s.middle, PACKETS[packet])
     assert.deepEqual(s.players[2].hand, PACKETS[1 - packet])
   })
 }
 
-test('Geber: erst ansehen, nur ein Päckchen, kein Zurück', () => {
+test('Geber: erst ansehen, nur ein Kartenstapel, kein Zurück', () => {
   const s = rig({ packets: PACKETS, hands: HANDS })
   rejects(s, 'c', { type: 'keep' }, 'lookFirst')
   rejects(s, 'a', { type: 'look', packet: 0 }, 'notYourTurn')
@@ -312,7 +313,7 @@ test('Zeit abgelaufen: schieben, sonst klopfen, nach dem Klopfen behalten', () =
   assert.equal(types(late(rig({ knockedBy: 'c', turns: { a: 1, b: 1, c: 2 } }))).at(-1), 'stay')
 })
 
-test('Zeit abgelaufen beim Geber: erstes Päckchen, das angesehene wird behalten', () => {
+test('Zeit abgelaufen beim Geber: erster Kartenstapel, der angesehene wird behalten', () => {
   const s = rig({ packets: PACKETS, hands: HANDS })
   assert.deepEqual(ok(applyTimeout(s, ctx(s.deadline!))).players[2].hand, PACKETS[0])
   const looked = act(s, 'c', { type: 'look', packet: 1 })
@@ -368,6 +369,42 @@ test('Mischen: jede Karte landet etwa gleich oft auf jedem Platz', () => {
   const hits = new Array(32).fill(0)
   for (let i = 0; i < n; i++) hits[shuffle(DECK, random).indexOf('EA')]++
   for (const h of hits) assert.ok(Math.abs(h - n / 32) < 160, `${h}`)
+})
+
+test('Austeilen mit echtem Zufall: jede Karte gleich oft auf jedem Platz, kein Blatt hängt vom vorigen ab', () => {
+  const n = 20_000
+  const index = new Map(DECK.map((c, i) => [c, i]))
+  const place = new Float64Array(32 * 32) // card × place in the deck
+  const follow = new Float64Array(32 * 32) // top card × top card of the shuffle before
+  let before = 0
+  for (let k = 0; k < n; k++) {
+    const deck = shuffle(DECK, cryptoRandomInt)
+    deck.forEach((c, i) => place[index.get(c)! * 32 + i]++)
+    const top = index.get(deck[0])!
+    follow[before * 32 + top]++
+    before = top
+  }
+  const chi2 = (hits: Float64Array, expected: number) => hits.reduce((sum, h) => sum + (h - expected) ** 2 / expected, 0)
+  // 961 (992) degrees of freedom, standard deviation about 44: a fair shuffle fails less than once in a million runs.
+  assert.ok(chi2(place, n / 32) < 1200, `Plätze: ${chi2(place, n / 32)}`)
+  assert.ok(chi2(follow, n / 1024) < 1250, `Folge: ${chi2(follow, n / 1024)}`)
+})
+
+test('Tischplan: Karten in der Mitte liegen frei zwischen den Spielern', () => {
+  for (const [w, h] of [[344, 230], [374, 360], [414, 480], [560, 640], [560, 900]]) {
+    for (let n = 2; n <= 8; n++) {
+      const l = layoutGo(w, h, n, 724 / 420)
+      const { x, y, cardW } = l.middle
+      const half = { x: cardW * 1.58, y: (cardW * 724) / 420 / 2 }
+      assert.equal(l.seats.length, n)
+      assert.ok(cardW >= 44 && x - half.x >= 0 && x + half.x <= w && y + half.y <= h, `${w}×${h}, ${n} Spieler: Karte ${cardW}`)
+      for (const s of l.seats.slice(1)) {
+        assert.ok(s.x > 0 && s.x < w && s.y - l.avatar / 2 >= l.bannerH + 8 && s.y + l.avatar / 2 <= h, `${w}×${h}, ${n} Spieler: Platz außerhalb`)
+        const apart = Math.abs(s.x - x) >= half.x + l.avatar / 2 - 1 || Math.abs(s.y - y) >= half.y + l.avatar / 2 + (l.beside ? 0 : 34 - l.overlap)
+        assert.ok(apart, `${w}×${h}, ${n} Spieler: Karten verdecken einen Spieler`)
+      }
+    }
+  }
 })
 
 test('Testsituationen: vollständiges Deck und das angekündigte Ergebnis', () => {

@@ -133,7 +133,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'geber', title: 'Ich bin Geber', players: 4,
-    hint: 'Wähle eines der beiden Päckchen und entscheide dich.',
+    hint: 'Wähle einen der beiden Kartenstapel und entscheide dich.',
     build: ([me, a, b, c], ctx, id, stake) =>
       rigRound({
         id, stake, playerIds: [me, a, b, c], dealerId: me, hands: { [a]: ['EK', 'G7', 'S9'], [b]: ['EO', 'H7', 'S10'], [c]: ['EU', 'G9', 'H10'] },

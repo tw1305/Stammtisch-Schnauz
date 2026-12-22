@@ -4,18 +4,20 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import PlayerAvatar from '@/components/ui/PlayerAvatar'
 import { PlayerEffect, type GameEffect } from '@/components/ui/GameEffects'
 import { FinalDuel, NoobSign, RainCloud, type NoobSignState } from '@/components/ui/RoundEffects'
-import { ACTIVE_BG, ACTIVE_SEATS, activeSizingFor, layoutActive } from '@/lib/table-scene'
+import { ACTIVE_BG } from '@/lib/table-scene'
+import { MY_AVATAR, layoutGo } from '@/lib/go/table-layout'
 import { AWAY_TURN_MS, START_LIVES, TURN_MS } from '@/lib/go/rules'
 import { cardName } from '@/lib/go/cards'
 import { toMove } from '@/lib/go/engine'
+import { animationsEnabled, reducedMotion } from '@/lib/feedback'
 import type { PlayerView, RoundView } from '@/lib/go/view'
 import type { Player } from '@/types/database'
-import PlayingCard from './PlayingCard'
+import ActionBanner from './ActionBanner'
+import { MOVE_COLOR, MOVE_SHORT, isMove, isThrown, type MoveEvent } from './moves'
+import PlayingCard, { CARD_RADIUS, CARD_RATIO, CardTag } from './PlayingCard'
+import Showdown from './Showdown'
 
-/** Index of the front stump in ACTIVE_SEATS: that's where I sit. */
-const MY_SEAT = 5
-/** Centre of the open cards: front half of the wooden table, clear of the bottles (% of the image). */
-const MIDDLE = { left: 50.3, top: 60.8 }
+export type Stamp = { id: number; text: string; color: string }
 
 type Props = {
   view: RoundView
@@ -25,7 +27,9 @@ type Props = {
   /** Middle cards may be tapped. */
   canPick: boolean
   onPickMid: (i: number) => void
-  bubbles: Record<string, { id: number; text: React.ReactNode }>
+  nameOf: (id: string) => string
+  /** Big word across the table for a moment, e.g. when somebody knocks. */
+  stamp: Stamp | null
   /** Players who have just lost a life (key changes per hand). */
   lifeLost: { key: string; ids: string[] } | null
   effects: GameEffect[]
@@ -40,17 +44,27 @@ function ClockRing({ deadline, total, size }: { deadline: number; total: number;
   const ref = useRef<SVGCircleElement>(null)
   useEffect(() => {
     const left = Math.max(0, deadline - Date.now())
+    // Always the last `total` ms of the same animation, so the colours match the time left.
     const anim = ref.current?.animate(
-      [{ strokeDashoffset: String(1 - Math.min(1, left / total)) }, { strokeDashoffset: '1' }],
-      { duration: left, fill: 'forwards' }
+      [
+        { strokeDashoffset: '0', stroke: '#2BE36B' },
+        { strokeDashoffset: '0.37', stroke: '#2BE36B', offset: 0.37 },
+        { strokeDashoffset: '0.42', stroke: '#FFC21A', offset: 0.42 },
+        { strokeDashoffset: '0.64', stroke: '#FFC21A', offset: 0.64 },
+        { strokeDashoffset: '0.68', stroke: '#FF3B2F', offset: 0.68 },
+        { strokeDashoffset: '1', stroke: '#FF3B2F' },
+      ],
+      { duration: total, fill: 'forwards' }
     )
+    if (anim) anim.currentTime = Math.max(0, total - left)
     return () => anim?.cancel()
   }, [deadline, total])
-  const box = size + 14
+  const box = size + 20
   return (
-    <svg className="absolute pointer-events-none -rotate-90" style={{ left: -7, top: -7, width: box, height: box }} viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(20,12,4,0.55)" strokeWidth="8" />
-      <circle ref={ref} cx="50" cy="50" r="46" fill="none" stroke="#FFD24A" strokeWidth="7" strokeLinecap="round" pathLength={1} strokeDasharray="1" />
+    <svg className="absolute pointer-events-none -rotate-90" style={{ left: -10, top: -10, width: box, height: box }} viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="44" fill="none" stroke="#fff" strokeWidth="12" />
+      <circle cx="50" cy="50" r="44" fill="none" stroke="#1B140A" strokeWidth="9" />
+      <circle ref={ref} cx="50" cy="50" r="44" fill="none" stroke="#2BE36B" strokeWidth="9" pathLength={1} strokeDasharray="1" />
     </svg>
   )
 }
@@ -85,7 +99,7 @@ function Tag({ children, title, style }: { children: React.ReactNode; title: str
 }
 
 export default function GoTable({
-  view, players, bots, selectedMid, canPick, onPickMid, bubbles, lifeLost, effects, duel, winStreaks, noobSigns, rainClouds,
+  view, players, bots, selectedMid, canPick, onPickMid, nameOf, stamp, lifeLost, effects, duel, winStreaks, noobSigns, rainClouds,
 }: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -102,22 +116,33 @@ export default function GoTable({
     return () => ro.disconnect()
   }, [])
 
+  // The whole table jumps a little when somebody knocks.
+  const stampId = stamp?.id
+  useEffect(() => {
+    if (!stampId || !animationsEnabled() || reducedMotion()) return
+    boxRef.current?.animate(
+      [{ transform: 'none' }, { transform: 'translate(-5px, 3px)' }, { transform: 'translate(5px, -3px)' }, { transform: 'translate(-3px, 2px)' }, { transform: 'none' }],
+      { duration: 320, delay: 120 }
+    )
+  }, [stampId])
+
   const n = view.players.length
   const mine = Math.max(0, view.players.findIndex(p => p.id === view.me))
-  // Everybody sees themselves at the front, the others follow clockwise around the table.
-  const seats = view.players.map((_, i) => {
-    const k = (i - mine + n) % n
-    return ACTIVE_SEATS[(MY_SEAT + Math.floor((k * ACTIVE_SEATS.length) / n)) % ACTIVE_SEATS.length]
-  })
-  // The cards need the room that bigger portraits would take; from 7 players on, two
-  // sit right above each other on each side.
-  const sizing = { ...activeSizingFor(Math.max(n, 4)), ...(n >= 7 ? { avatar: 34 } : {}) }
-  const layout = box.w > 0 ? layoutActive(box.w, box.h, seats, sizing.avatar, sizing.maxW) : null
-  const avatar = layout ? Math.round(sizing.avatar * layout.scale) : 0
+  const layout = box.w > 0 ? layoutGo(box.w, box.h, n, CARD_RATIO) : null
+  const sizeOf = (id: string) => (id === view.me ? MY_AVATAR : (layout?.avatar ?? 0))
   const mover = toMove(view)
-  const px = (i: number) => ({ x: (layout!.seats[i].left / 100) * box.w, y: (layout!.seats[i].top / 100) * box.h })
+  // Everybody sees themselves at the front, the others follow clockwise around the table.
+  const px = (i: number) => layout!.seats[(i - mine + n) % n]
   const active = view.players.map((p, i) => ({ p, i })).filter(x => !x.p.out)
-  const cardW = layout ? Math.min(70, Math.max(38, layout.img.w * 0.132)) : 0
+  const cardW = layout?.middle.cardW ?? 0
+
+  // Every player's last move of this hand, and the cards the latest one put into the middle.
+  const moves = new Map<string, MoveEvent>()
+  for (const e of view.log) if (isMove(e)) moves.set(e.player, e)
+  const latest = view.log.findLast(e => e.type !== 'handEnd' && e.type !== 'roundEnd')
+  const fresh = latest?.type === 'swapOne' ? [latest.middleIndex] : latest?.type === 'swapAll' || latest?.type === 'newMiddle' ? [0, 1, 2] : []
+  const freshColor = latest?.type === 'swapAll' ? '#4DB2FF' : latest?.type === 'newMiddle' ? '#FFB13D' : '#55E07A'
+  const thrown = isThrown(view.result)
 
   return (
     <div ref={boxRef} className="relative w-full h-full">
@@ -141,18 +166,14 @@ export default function GoTable({
       </div>
 
       {layout && duel && active.length === 2 && (
-        <FinalDuel a={px(active[0].i)} b={px(active[1].i)} avatar={avatar} width={box.w} height={box.h} />
+        <FinalDuel a={px(active[0].i)} b={px(active[1].i)} avatar={layout.avatar} width={box.w} height={box.h} />
       )}
 
       {/* Open cards */}
       {layout && (
         <div
-          className="absolute -translate-x-1/2 -translate-y-1/2 flex z-10"
-          style={{
-            left: layout.img.left + (MIDDLE.left / 100) * layout.img.w,
-            top: layout.img.top + (MIDDLE.top / 100) * layout.img.h,
-            gap: cardW * 0.1,
-          }}
+          className="absolute -translate-x-1/2 -translate-y-1/2 flex z-10 transition-opacity duration-500"
+          style={{ left: layout.middle.x, top: layout.middle.y, gap: cardW * 0.08, opacity: thrown ? 0.45 : 1 }}
         >
           {[0, 1, 2].map(i => {
             const card = view.middle[i]
@@ -165,56 +186,79 @@ export default function GoTable({
                 disabled={!card || !canPick}
                 aria-pressed={picked}
                 aria-label={card ? `Mitte: ${cardName(card)}` : 'Mitte leer'}
-                className="relative rounded-[10%/7%] transition-transform duration-150"
+                className="relative transition-transform duration-150"
                 style={{
-                  width: cardW, height: cardW * 1.5,
+                  width: cardW, height: cardW * CARD_RATIO, borderRadius: CARD_RADIUS,
                   transform: picked ? 'translateY(-10%) scale(1.08)' : undefined,
                   boxShadow: picked
-                    ? '0 0 0 3px #FFD24A, 0 8px 16px rgba(0,0,0,0.5)'
+                    ? '0 0 0 4px #FFD24A, 0 8px 16px rgba(0,0,0,0.5)'
+                    : card && fresh.includes(i) ? `0 0 0 3px ${freshColor}, 0 0 16px 4px ${freshColor}, 0 3px 7px rgba(0,0,0,0.45)`
                     : card ? '0 3px 7px rgba(0,0,0,0.45)' : 'inset 0 0 0 1.5px rgba(255,244,214,0.35)',
                 }}
               >
-                {card && <span key={card} className="block w-full h-full go-card-in"><PlayingCard card={card} /></span>}
+                {card && <span key={card} className="relative block w-full h-full go-card-in"><PlayingCard card={card} /><CardTag card={card} width={cardW} /></span>}
               </button>
             )
           })}
         </div>
       )}
 
+      {/* Feuer or Schnauz thrown into the middle */}
+      {layout && thrown && (
+        <div className="absolute z-[41] -translate-x-1/2 -translate-y-1/2 pointer-events-none" style={{ left: layout.middle.x, top: layout.middle.y - cardW * 0.05 }}>
+          <Showdown key={`${view.id}:${view.handNo}`} view={view} nameOf={nameOf} cardWidth={cardW} />
+        </div>
+      )}
+
+      {layout && stamp && (
+        <div className="absolute z-[41] -translate-x-1/2 -translate-y-1/2 pointer-events-none" style={{ left: layout.middle.x, top: layout.middle.y }}>
+          <span
+            key={stamp.id}
+            className="go-stamp-out block whitespace-nowrap rounded-2xl border-4 border-white px-5 py-3 font-[family-name:var(--font-display)] text-4xl font-black leading-none text-white shadow-2xl"
+            style={{ background: stamp.color }}
+          >
+            {stamp.text}
+          </span>
+        </div>
+      )}
+
+      {layout && <ActionBanner view={view} players={players} nameOf={nameOf} height={layout.bannerH} />}
+
       {/* Players */}
       {layout && view.players.map((p, i) => {
         const player = players.get(p.id)
         const name = player?.name ?? '?'
-        const pos = layout.seats[i]
+        const pos = px(i)
         const isMover = mover === p.id
         const fx = effects.filter(e => e.playerId === p.id)
-        const bubble = bubbles[p.id]
-        const edge = pos.left > 70 ? 'right' : pos.left < 30 ? 'left' : 'center'
+        const move = moves.get(p.id)
+        const acted = !!move && latest === move
+        const edge = pos.x > box.w * 0.7 ? 'right' : pos.x < box.w * 0.3 ? 'left' : 'center'
+        const avatar = sizeOf(p.id)
         const lost = lifeLost?.ids.includes(p.id)
         return (
           <div
             key={p.id}
-            className="absolute flex flex-col items-center -translate-x-1/2 -translate-y-1/2"
-            style={{ left: `${pos.left}%`, top: `${pos.top}%`, zIndex: fx.length || bubble ? 40 : isMover ? 20 : 12 }}
+            className={`absolute flex items-center ${layout.beside && p.id !== view.me ? '' : 'flex-col'}`}
+            style={{ left: pos.x, top: pos.y - avatar / 2, translate: '-50% 0', zIndex: fx.length ? 40 : acted || isMover ? 20 : 12 }}
           >
-            <div className="relative" data-go={`seat-${p.id}`}>
+            <div className="relative shrink-0 rounded-full" data-go={`seat-${p.id}`} style={acted ? { boxShadow: `0 0 0 4px ${MOVE_COLOR[move.type]}, 0 0 0 6px #fff, 0 0 22px 8px ${MOVE_COLOR[move.type]}` } : undefined}>
               {isMover && view.deadline && <ClockRing key={view.deadline} deadline={view.deadline} total={p.away ? AWAY_TURN_MS : TURN_MS} size={avatar} />}
               <PlayerAvatar name={name} avatarUrl={player?.avatar_url} size={avatar} eliminated={p.out} birthday={player?.birthday} winStreak={winStreaks?.get(p.id) ?? 0} />
               {noobSigns?.has(p.id) && <NoobSign size={avatar} state={noobSigns.get(p.id)!} />}
               {rainClouds?.has(p.id) && <RainCloud size={avatar} raised={noobSigns?.has(p.id)} />}
               {view.dealer === p.id && <Tag title="Geber" style={{ left: -5, top: -4, background: '#2E6B3A' }}>G</Tag>}
-              {view.knockedBy === p.id && <Tag title="Hat geklopft" style={{ right: -6, top: -4, background: '#B85C1E' }}>✊</Tag>}
-              {!view.knockedBy && p.shoves > 0 && !p.out && view.phase === 'turn' && (
-                <Tag title="Hat schon geschoben" style={{ right: -6, top: -4, background: '#7C7461' }}>→</Tag>
-              )}
               {p.away && !p.out && <Tag title="Abwesend" style={{ left: -5, bottom: 4, background: '#5B6B86' }}>💤</Tag>}
-              {bubble && (
+              {move && p.id !== view.me && !p.out && !isMover && !view.result && (
                 <span
-                  key={bubble.id}
-                  className="go-bubble absolute bottom-full mb-1 z-30 whitespace-nowrap rounded-full bg-white px-2.5 py-1 text-xs font-bold text-[#23201A] shadow-lg"
-                  style={edge === 'right' ? { right: 0 } : edge === 'left' ? { left: 0 } : { left: '50%', translate: '-50% 0' }}
+                  key={move.seq}
+                  className={`${acted ? 'go-move' : ''} absolute z-30 whitespace-nowrap rounded-full border-2 border-white px-2 py-[3px] font-extrabold leading-none text-white shadow-md ${n >= 7 ? 'text-[10px]' : 'text-xs'}`}
+                  style={{
+                    background: MOVE_COLOR[move.type], bottom: '84%',
+                    ...(edge === 'right' ? { right: -4 } : edge === 'left' ? { left: -4 } : { left: '50%', translate: '-50% 0' }),
+                  }}
                 >
-                  {bubble.text}
+                  {MOVE_SHORT[move.type]}
                 </span>
               )}
               {lost && (
@@ -228,22 +272,22 @@ export default function GoTable({
                 </div>
               ))}
             </div>
-            <div
-              className={`relative z-10 ${n >= 7 ? '-mt-1' : '-mt-2'} px-1.5 py-[3px] rounded-lg border shadow-sm flex flex-col items-center gap-[3px] ${
+            {p.id !== view.me && <div
+              className={`relative z-10 ${n >= 7 ? 'px-1' : 'px-1.5'} py-[3px] rounded-lg border shadow-sm flex flex-col items-center gap-[3px] ${
                 p.out ? 'bg-[#F0E8D6] border-[#E4D9BF] opacity-70' : isMover ? 'bg-[#FFF6D6] border-[#D9A72E]' : 'bg-[#FFFDF7] border-[#E4D9BF]'
               }`}
-              style={{ maxWidth: Math.max(n >= 7 ? 62 : 76, sizing.maxW * layout.scale) }}
+              style={{ maxWidth: layout.plateW, [layout.beside ? 'marginLeft' : 'marginTop']: -layout.overlap }}
             >
               <span className={`text-[11px] font-semibold leading-none truncate max-w-full ${p.out ? 'line-through text-[#7C7461]' : 'text-[#23201A]'}`}>
-                {p.id === view.me ? 'Du' : name}
+                {name}
               </span>
               <span className="flex items-center gap-1">
-                <Lives p={p} />
+                <Lives p={p} size={n >= 7 ? 7 : 8} />
                 {bots.has(p.id) && p.lives > 0 && (n >= 7
                   ? <span className="text-[10px] leading-none" role="img" aria-label="Bot">🤖</span>
                   : <span className="rounded bg-[#5B3F99] px-1 text-[8px] font-bold leading-[11px] text-white">Bot</span>)}
               </span>
-            </div>
+            </div>}
           </div>
         )
       })}

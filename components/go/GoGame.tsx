@@ -7,15 +7,16 @@ import { possibleWin } from '@/lib/effects'
 import {
   animationsEnabled, feedbackCards, feedbackEliminate, feedbackFire, feedbackKnock, feedbackLifeLost, feedbackYourTurn,
 } from '@/lib/feedback'
-import { toMove, type GoAction, type GoEvent } from '@/lib/go/engine'
-import { RANK_NAMES, rankOf, suitOf } from '@/lib/go/cards'
+import { toMove, type GoAction } from '@/lib/go/engine'
 import type { RoundView } from '@/lib/go/view'
 import type { Player } from '@/types/database'
 import CardFlights from './CardFlights'
 import GoHand, { HAND_HEIGHT, NO_PICK, type Pick } from './GoHand'
 import GoResultSheet from './GoResultSheet'
-import GoTable from './GoTable'
-import { SuitIcon } from './PlayingCard'
+import GoTable, { type Stamp } from './GoTable'
+import { MOVE_COLOR, isThrown } from './moves'
+import { preloadCards } from './PlayingCard'
+import { THROW_MS } from './Showdown'
 import { useCardFlights } from './useCardFlights'
 
 type Props = {
@@ -28,7 +29,7 @@ type Props = {
   onNext: () => void
   onLeave: () => void
   onSkip?: () => void
-  /** Moves are being rushed through: no sounds, bubbles or flying cards. */
+  /** Moves are being rushed through: no sounds, announcements across the table or flying cards. */
   rushed?: boolean
   tools?: React.ReactNode
   /** Hides the hand result once the round result is on screen. */
@@ -38,24 +39,12 @@ type Props = {
   rainClouds?: Set<string>
 }
 
-function bubbleText(e: GoEvent): React.ReactNode {
-  switch (e.type) {
-    case 'swapOne': return <>nimmt <SuitIcon suit={suitOf(e.took)} size={15} /> {RANK_NAMES[rankOf(e.took)]}</>
-    case 'swapAll': return 'nimmt alle drei'
-    case 'shove': return 'schiebt'
-    case 'knock': return '✊ klopft!'
-    case 'stay': return 'behält'
-    case 'decide': return e.kept ? 'behält' : 'legt sie hin'
-    default: return null
-  }
-}
-
 export default function GoGame({
   view, players, bots, roundNo, onAct, onNext, onLeave, onSkip, rushed = false, tools, resultOpen, winStreaks, noobSigns, rainClouds,
 }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const { flights, fly } = useCardFlights(root, view.me)
-  const [bubbles, setBubbles] = useState<Record<string, { id: number; text: React.ReactNode }>>({})
+  const [stamp, setStamp] = useState<Stamp | null>(null)
   const [lifeLost, setLifeLost] = useState<{ key: string; ids: string[] } | null>(null)
   const [effects, setEffects] = useState<GameEffect[]>([])
   const [duel, setDuel] = useState(false)
@@ -76,6 +65,14 @@ export default function GoGame({
     setTimeout(() => setEffects(list => list.filter(e => e.id !== id)), EFFECT_DURATION[kind])
   }
 
+  function showStamp(id: number, text: string, color: string) {
+    if (!animationsEnabled()) return
+    setStamp({ id, text, color })
+    setTimeout(() => setStamp(s => (s?.id === id ? null : s)), 1700)
+  }
+
+  useEffect(preloadCards, [])
+
   // Sounds and animations for everything that happened since the last render.
   const seen = useRef<{ round: string; seq: number } | null>(null)
   useLayoutEffect(() => {
@@ -87,18 +84,7 @@ export default function GoGame({
     const news = view.log.filter(e => e.seq > from)
     if (news.length === 0 || rushed) return
     for (const e of news) {
-      fly(e, view.players.filter(p => !p.out).map(p => p.id), view.hand)
-      const text = bubbleText(e)
-      if (text && 'player' in e && e.player !== view.me) {
-        const bubble = { id: e.seq, text }
-        setBubbles(b => ({ ...b, [e.player]: bubble }))
-        setTimeout(() => setBubbles(b => {
-          if (b[e.player]?.id !== bubble.id) return b
-          const rest = { ...b }
-          delete rest[e.player]
-          return rest
-        }), 2400)
-      }
+      fly(e, view.players.filter(p => !p.out).map(p => p.id), view.hand, isThrown(view.result) ? view.result!.by : [])
       if (e.type === 'deal') {
         feedbackCards(view.players.filter(p => !p.out).length)
         const left = view.players.filter(p => !p.out).length
@@ -107,18 +93,31 @@ export default function GoGame({
           setDuel(true)
           setTimeout(() => setDuel(false), 2600)
         }
-      } else if (e.type === 'knock') feedbackKnock()
+      } else if (e.type === 'knock') {
+        feedbackKnock()
+        showStamp(++effectId.current, `✊ ${e.player === view.me ? 'Du klopfst!' : `${nameOf(e.player)} klopft!`}`, MOVE_COLOR.knock)
+      } else if (e.type === 'newMiddle') {
+        feedbackCards(3)
+        showStamp(++effectId.current, 'Neue Mitte!', MOVE_COLOR.shove)
+      }
       else if (e.type === 'handEnd') {
         const r = e.result
-        if (r.reason === 'feuer') {
-          feedbackFire()
-          playEffect('fire', r.by[0])
+        const consequences = () => {
+          if (r.reason === 'feuer') {
+            feedbackFire()
+            playEffect('fire', r.by[0])
+          }
+          if (r.losers.length > 0) setLifeLost({ key: `${view.id}:${view.handNo}`, ids: r.losers.filter(id => !r.out.includes(id)) })
+          if (r.out.length > 0) {
+            if (r.reason !== 'feuer') feedbackEliminate()
+            r.out.forEach(id => playEffect('rip', id))
+          } else if (r.reason !== 'feuer' && view.me && r.losers.includes(view.me)) feedbackLifeLost()
         }
-        if (r.losers.length > 0) setLifeLost({ key: `${view.id}:${view.handNo}`, ids: r.losers.filter(id => !r.out.includes(id)) })
-        if (r.out.length > 0) {
-          if (r.reason !== 'feuer') feedbackEliminate()
-          r.out.forEach(id => playEffect('rip', id))
-        } else if (r.reason !== 'feuer' && view.me && r.losers.includes(view.me)) feedbackLifeLost()
+        // First everybody sees the three cards land in the middle, then what follows from it.
+        if (isThrown(r) && animationsEnabled()) {
+          feedbackCards(3)
+          setTimeout(consequences, THROW_MS)
+        } else consequences()
       } else if (e.type !== 'look' && e.type !== 'roundEnd') feedbackCards(e.type === 'swapOne' || e.type === 'shove' || e.type === 'stay' ? 1 : 3)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -133,16 +132,17 @@ export default function GoGame({
 
   // Let the last move land before the cards are shown.
   const resultKey = view.result ? `${view.id}:${view.handNo}` : null
-  const bigMoment = view.result?.reason === 'feuer' || (view.result?.out.length ?? 0) > 0
+  const bigMoment = (view.result?.out.length ?? 0) > 0
+  const revealMs = isThrown(view.result) ? THROW_MS + 2100 : bigMoment ? 2200 : 1600
   useEffect(() => {
     if (!resultKey) return
-    const t = setTimeout(() => setRevealed(resultKey), animationsEnabled() ? (bigMoment ? 1900 : 1000) : 200)
+    const t = setTimeout(() => setRevealed(resultKey), animationsEnabled() ? revealMs : 700)
     return () => clearTimeout(t)
-  }, [resultKey, bigMoment])
+  }, [resultKey, revealMs])
 
   return (
     <div ref={root} className="relative flex flex-col h-full max-w-xl mx-auto w-full overflow-hidden">
-      <div className="flex items-center justify-between gap-2 px-3 pt-2 pb-1.5 shrink-0">
+      <div className="flex items-center justify-between gap-2 px-3 pt-1 pb-1 shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
           <button onClick={onLeave} aria-label="Tisch verlassen" className="w-9 h-9 shrink-0 rounded-full text-2xl leading-none text-[#23201A]">‹</button>
           <span className="font-[family-name:var(--font-display)] font-bold text-lg text-[#23201A] truncate">Runde {roundNo}</span>
@@ -164,7 +164,8 @@ export default function GoGame({
           selectedMid={pick.mid}
           canPick={myTurn && view.phase === 'turn'}
           onPickMid={i => setPick({ ...NO_PICK, hand: pick.hand, mid: pick.mid === i ? null : i })}
-          bubbles={bubbles}
+          nameOf={nameOf}
+          stamp={stamp}
           lifeLost={lifeLost}
           effects={effects}
           duel={duel}

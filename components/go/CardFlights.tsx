@@ -1,6 +1,6 @@
 'use client'
 
-import PlayingCard from './PlayingCard'
+import PlayingCard, { CARD_RATIO } from './PlayingCard'
 import { FLIGHT_MS, type Flight } from './useCardFlights'
 
 function FlyingCard({ f }: { f: Flight }) {
@@ -23,7 +23,7 @@ function FlyingCard({ f }: { f: Flight }) {
     <div
       ref={start}
       className="absolute drop-shadow-lg"
-      style={{ left: f.from.x, top: f.from.y, width: f.from.w, height: f.from.w * 1.5, transform: 'translate(-50%, -50%)', opacity: 0 }}
+      style={{ left: f.from.x, top: f.from.y, width: f.from.w, height: f.from.w * CARD_RATIO, transform: 'translate(-50%, -50%)', opacity: 0 }}
     >
       <PlayingCard card={f.card} />
     </div>

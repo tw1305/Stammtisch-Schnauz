@@ -115,8 +115,10 @@ export function useLocalGo() {
       run = r => applyTimeout(r, ctx())
     } else {
       const think = autoplay ? 60 : turbo ? 220 : 2000 + cryptoRandomInt(1000)
-      const dealing = round.log.length === 1 && !autoplay ? 700 : 0
-      delay = think + dealing
+      // A little longer after the moments everybody should notice.
+      const last = round.log.at(-1)?.type
+      const pause = autoplay || turbo ? 0 : last === 'knock' || last === 'newMiddle' ? 1300 : last === 'deal' ? 700 : 0
+      delay = think + pause
       run = r => {
         const action = botMove(viewFor(r, mover), mover === me ? 'normal' : level, cryptoRandomInt)
         return action ? applyAction(r, mover!, action, ctx()) : { ok: false, error: 'wrongPhase' }

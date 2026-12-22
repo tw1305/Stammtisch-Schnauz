@@ -23,7 +23,7 @@ export default function GoResultSheet({ view, nameOf, onNext }: { view: RoundVie
             <li key={id} className={`flex items-center gap-2 rounded-xl px-2 ${tight ? 'py-0.5' : 'py-1'} ${lost ? 'bg-[#C8443B]/10' : ''}`}>
               <span className={`flex-1 min-w-0 truncate text-sm ${id === view.me ? 'font-bold' : 'font-medium'} text-[#23201A]`}>{nameOf(id)}</span>
               <span className="flex gap-1">
-                {r.hands[id].map(c => <span key={c} style={{ width: tight ? 22 : 28, aspectRatio: '2 / 3' }}><PlayingCard card={c} mini /></span>)}
+                {r.hands[id].map(c => <span key={c} style={{ width: tight ? 25 : 34, aspectRatio: '2 / 3' }}><PlayingCard card={c} mini /></span>)}
               </span>
               <span className="w-[62px] text-right text-sm font-extrabold tabular-nums text-[#23201A]">{scoreLabel(r.scores[id])}</span>
               <span className="w-[76px] flex items-center justify-end gap-1">

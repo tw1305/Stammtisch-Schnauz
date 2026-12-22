@@ -50,11 +50,11 @@ Am Tisch sagen wir manchmal „Runde“, wenn wir ein Blatt meinen. Im Code gilt
 
 ### 3.3 Austeilen und Wahl des Gebers
 
-1. Der Server mischt und teilt automatisch aus. Jeder aktive Spieler bekommt 3 Karten, der Geber zwei verdeckte Päckchen zu je 3 Karten.
-2. Der Geber wählt, welches Päckchen er sich ansieht.
+1. Der Server mischt und teilt automatisch aus. Jeder aktive Spieler bekommt 3 Karten, der Geber zwei verdeckte Kartenstapel zu je 3 Karten.
+2. Der Geber wählt, welchen Kartenstapel er sich ansieht.
 3. Er behält es, oder er legt es offen in die Mitte.
-   - Behält er es, kommt das andere Päckchen offen in die Mitte.
-   - Legt er es in die Mitte, ist das andere, ungesehene Päckchen seine Hand. Zurück kann er nicht.
+   - Behält er ihn, kommt der andere Kartenstapel offen in die Mitte.
+   - Legt er ihn in die Mitte, ist der andere, ungesehene Kartenstapel seine Hand. Zurück kann er nicht.
 4. Der Spieler links vom Geber (im Uhrzeigersinn der Nächste) beginnt.
 
 Geber:
@@ -148,7 +148,7 @@ Vercel-Funktionen laufen nicht dauerhaft. Deshalb:
 
 - Die Frist steht als Zeitpunkt im Spielstand: 30 Sekunden pro Zug und ebenso für die Wahl des Gebers. Nach einem Blatt gibt es eine kurze Pause zum Anschauen der Karten.
 - Ist die Frist vorbei, meldet sich irgendein Client am Tisch. Der Server prüft mit seiner eigenen Uhr und führt den automatischen Zug aus. Der Countdown richtet sich nach der Serverzeit, nicht nach der Handyuhr.
-- Automatischer Zug: schieben, wenn noch erlaubt, sonst klopfen, nach einem Klopfen die Hand behalten. Hat der Geber noch kein Päckchen gewählt, nimmt der Server das erste. Er behält das angesehene.
+- Automatischer Zug: schieben, wenn noch erlaubt, sonst klopfen, nach einem Klopfen die Hand behalten. Hat der Geber noch keinen Kartenstapel gewählt, nimmt der Server den ersten. Er behält den angesehenen.
 - Wer dreimal in Folge die Zeit überschreitet, gilt als abwesend. Seine Züge laufen dann nach 5 Sekunden automatisch, bis er zurück ist. Zurückkommen geht jederzeit.
 - Ist 30 Minuten niemand mehr da, wird die laufende Runde ohne Wertung abgebrochen.
 
@@ -183,7 +183,11 @@ Alle `go_`-Tabellen: RLS an, keine Policy, zusätzlich `REVOKE ALL` für `anon` 
   - Die Mitte liegt auf der vorderen Hälfte der Holzplatte, die Bierflaschen stehen hinten. Der Gewinn-Zähler braucht dafür einen anderen Platz.
   - Pro Spieler sichtbar: Profilbild, Name, Leben, „schwimmt“, Geber, wer dran ist (mit Countdown), geklopft, geschoben, abwesend, ausgeschieden.
 - **Eigene Hand:** groß am unteren Rand mit aktuellem Punktwert. Tauschen: Handkarte antippen, Mittelkarte antippen, bestätigen. Dazu „Alle tauschen“, „Schieben“, „Klopfen“. Unerlaubtes ist ausgegraut und erklärt sich beim Antippen.
-- **Karten:** Ziel sind Bilder originaler bayerischer Schafkopfkarten, gescannt aus unserem eigenen Kartenspiel. Bis die Scans da sind: eigene SVG-Karten im bayerischen Stil, Grundfarbe je Farbe, große Ecksymbole (7 bis 10, U, O, K, A), die vier Farben auch ohne Farbsehen unterscheidbar. Keine fremden Kartenbilder ohne geklärte Lizenz.
+- **Karten:** Bilder unseres eigenen bayerischen Schafkopfblatts samt Rückseite, vom User gescannt, zugeschnitten mit `scripts/cut-cards.mjs` nach `public/cards/`. Die Zeichnung bleibt unverändert; ein Schildchen am unteren Rand nennt Farbe und Wert. Die gezeichneten Minikarten gibt es nur noch in Übersichten.
+- **Tischaufbau:** Die Mitspieler sitzen im Bogen oben, die Karten der Mitte liegen darunter über die volle Breite, das eigene Profilbild mit Uhr steht direkt über den eigenen Karten (`lib/go/table-layout.ts`).
+- **Aktionen im Fokus:** Eine Ansage oben am Tisch nennt den letzten Zug (wer, was, welche Karten) und bleibt bis zum nächsten stehen. Jede Zugart hat eine feste Farbe, gleich auf Knopf, Ansage und Schild am Platz (`components/go/moves.tsx`).
+- **Schnauz und Feuer** werden nicht auf die Hand genommen: Der Spieler wirft alle drei Karten offen in die Mitte, für alle sofort sichtbar.
+- **Wortwahl:** „Kartenstapel“, nicht „Päckchen“.
 - **Animationen:** austeilen, tauschen, schieben, klopfen (Holzklopfen), aufdecken, Leben verlieren. Vorhandene Effekte weiterverwenden: Feuer, Grabstein beim Ausscheiden, Finale-Duell, Siegerbildschirm mit Song und Münzregen. Die Schalter für Animationen, Sound und Vibration gelten auch hier.
 - **Siegerbildschirm:** `RoundResultModal` ohne „Runde wieder öffnen“.
 - **Chat:** Emoji-Leiste mit 8 Emojis, die kurz über dem Spieler erscheinen, und Textchat (höchstens 200 Zeichen, als reiner Text dargestellt, mit Ungelesen-Punkt). Beides läuft über den Server mit Token und einfacher Mengenbegrenzung. Beim Schließen des Tisches wird der Chat gelöscht.
