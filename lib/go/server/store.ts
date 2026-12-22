@@ -1,6 +1,7 @@
 /** Schnauz Go server: what is stored, and the few operations the game needs from a database. */
 import type { BotLevel } from '../bots.ts'
 import type { RoundState } from '../engine.ts'
+import type { ChatMessage } from '../api.ts'
 import type { RoundRecord } from '../record.ts'
 
 export type Seat = { playerId: string; seat: number; isBot: boolean; lastSeen: number }
@@ -40,6 +41,12 @@ export interface GoStore {
   /** False if somebody else has saved since `t.version` was read. */
   saveTable(t: GoTable): Promise<boolean>
   touch(tableId: string, playerId: string, now: number): Promise<void>
+
+  /** The latest messages after `after`, oldest first. */
+  messages(tableId: string, after: number, limit: number): Promise<ChatMessage[]>
+  addMessage(tableId: string, m: Omit<ChatMessage, 'id'>): Promise<number>
+  /** How many messages this player has written since then. */
+  messagesSince(tableId: string, playerId: string, since: number): Promise<number>
 
   /** Ids of the profiles that may play. */
   profiles(): Promise<string[]>

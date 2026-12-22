@@ -24,10 +24,12 @@ export type CommandInput = GoCommand extends infer C ? (C extends GoCommand ? Om
 
 export type ServerError =
   | GoError
+  /** Only on the device: no connection. */
+  | 'offline'
   | 'notConfigured' | 'notLive' | 'badRequest' | 'busy' | 'failed'
   | 'login' | 'unknownProfile' | 'noPin' | 'pinExists' | 'badPin' | 'wrongPin' | 'pinLocked' | 'badAdminCode' | 'noAdminCode'
   | 'noTable' | 'tableOpen' | 'notSeated' | 'seatTaken' | 'notHost' | 'roundRunning' | 'noRound' | 'tooFew' | 'tableFull'
-  | 'outdated' | 'noSeason' | 'notSaved'
+  | 'outdated' | 'noSeason' | 'notSaved' | 'badMessage' | 'tooFast'
 
 export type SeatView = { playerId: string; seat: number; isBot: boolean; online: boolean }
 
@@ -51,12 +53,16 @@ export type TableView = {
   dueAt: number | null
 }
 
+export type ChatMessage = { id: number; playerId: string; kind: 'text' | 'emoji'; body: string; at: number }
+
 export type TableResponse = {
   /** Server time, for the countdown. */
   now: number
   /** The profile this device is logged in with. */
   me: string | null
   table: TableView | null
+  /** Chat messages after the one asked for (only when looking, only for players logged in). */
+  messages?: ChatMessage[]
   error?: ServerError
 }
 export type LoginResponse =
@@ -65,3 +71,11 @@ export type LoginResponse =
 
 export const TOKEN_HEADER = 'x-go-token'
 export const TEST_HEADER = 'x-go-test'
+
+/**
+ * Realtime channel of the open table. The server only announces THAT something changed;
+ * every device then fetches its own view. The channel is public, so nothing else goes in here.
+ */
+export const goTopic = (isTest: boolean) => (isTest ? 'schnauz-go-test' : 'schnauz-go')
+export const GO_EVENT = 'change'
+export type GoSignal = { table: string; version?: number; chat?: number }

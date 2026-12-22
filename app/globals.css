@@ -420,6 +420,15 @@ html[data-anim="off"] .sw-draw { animation: none !important; stroke-dashoffset: 
 @keyframes go-hurry { 50% { scale: 1.14; } }
 .go-hurry { animation: go-hurry 1s ease-in-out infinite; }
 
+/* Emoji of a player at the table */
+@keyframes go-emoji {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  12% { opacity: 1; transform: translate(-50%, -55%) scale(1.35); }
+  22%, 78% { opacity: 1; transform: translate(-50%, -55%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%, -130%) scale(1); }
+}
+.go-emoji { transform: translate(-50%, -55%); filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6)); animation: go-emoji 3s ease-out forwards; }
+
 /* Lost life floating up */
 @keyframes go-life {
   0% { opacity: 0; transform: translateY(8px) scale(0.6); }
@@ -438,8 +447,9 @@ html[data-anim="off"] .go-flip-in,
 html[data-anim="off"] .go-announce,
 html[data-anim="off"] .go-move,
 html[data-anim="off"] .go-stamp,
+html[data-anim="off"] .go-emoji,
 html[data-anim="off"] .go-hurry,
 html[data-anim="off"] .go-sheet { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .go-card-in, .go-flip-in, .go-announce, .go-move, .go-stamp, .go-hurry, .go-sheet { animation: none !important; }
+  .go-card-in, .go-flip-in, .go-announce, .go-move, .go-stamp, .go-emoji, .go-hurry, .go-sheet { animation: none !important; }
 }

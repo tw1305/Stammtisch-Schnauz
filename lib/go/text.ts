@@ -19,6 +19,7 @@ export const ERROR_TEXT: Record<GoError, string> = {
 
 /** Answers of the server that aren't about the rules. */
 const SERVER_TEXT: Record<Exclude<ServerError, GoError>, string> = {
+  offline: 'Keine Verbindung zum Server.',
   notConfigured: 'Der Online-Modus ist noch nicht eingerichtet: Auf dem Server fehlen der Schlüssel oder die Tabellen.',
   notLive: 'Schnauz Go läuft online bisher nur im Testmodus.',
   badRequest: 'Das hat der Server nicht verstanden. Lade die App neu.',
@@ -44,6 +45,8 @@ const SERVER_TEXT: Record<Exclude<ServerError, GoError>, string> = {
   tableFull: 'Der Tisch ist voll.',
   outdated: 'Da war schon jemand schneller. Schau nochmal auf den Tisch.',
   noSeason: 'Keine aktive Season. Lege zuerst unter „Seasons“ eine an.',
+  badMessage: 'Diese Nachricht geht nicht. Höchstens 200 Zeichen.',
+  tooFast: 'Langsam! Warte ein paar Sekunden.',
   notSaved: 'Die letzte Runde wird noch gespeichert. Versuch es gleich nochmal.',
 }
 

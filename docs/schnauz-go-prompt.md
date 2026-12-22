@@ -262,11 +262,13 @@ Fertig, wenn ich im Testmodus auf dem Handy eine komplette Runde gegen Bots spie
 **Stopp vor dem ersten Servertest:** Gib mir eine Schritt-für-Schritt-Anleitung, um das SQL auszuführen und `SUPABASE_SERVICE_ROLE_KEY` und `GO_ADMIN_CODE` in `.env.local` und Vercel einzutragen. Ich trage die Werte selbst ein. Bitte nie darum, sie im Chat zu nennen, und gib sie nicht aus.
 Prüfe danach mit dem öffentlichen `anon`-Schlüssel nur lesend, dass alle `go_`-Tabellen gesperrt sind.
 
-**Stand Etappe 3 (22.12.2026):** Fertig, SQL ausgeführt, eine komplette Test-Runde gegen die echte Datenbank gespielt. Aufbau in `lib/go/server/`: `table.ts` (reine Tischlogik), `service.ts` (Schiedsrichter mit Versionsprüfung), `store.ts` (Speicher-Schnittstelle) mit `supabase-store.ts` und `memory-store.ts`. Einrichtung: `docs/schnauz-go-einrichten.md`. Die Online-Oberfläche fragt vorerst alle 2,5 Sekunden nach; Server-Bots sind schon da. Festlegungen: Wer 90 Sekunden nichts von sich hören lässt, gilt als offline, spielt in der nächsten Runde nicht mit und gibt die Tischführung ab. Nach einem Blatt geht es sofort weiter, wenn alle Mitspielenden getippt haben. Ein Zug zählt noch bis eine Sekunde nach Ablauf der Zeit.
+**Stand Etappe 3 (22.12.2026):** Fertig, SQL ausgeführt, eine komplette Test-Runde gegen die echte Datenbank gespielt. Aufbau in `lib/go/server/`: `table.ts` (reine Tischlogik), `service.ts` (Schiedsrichter mit Versionsprüfung), `store.ts` (Speicher-Schnittstelle) mit `supabase-store.ts` und `memory-store.ts`. Einrichtung: `docs/schnauz-go-einrichten.md`. Festlegungen: Wer 90 Sekunden nichts von sich hören lässt, gilt als offline, spielt in der nächsten Runde nicht mit und gibt die Tischführung ab. Nach einem Blatt geht es sofort weiter, wenn alle Mitspielenden getippt haben. Ein Zug zählt noch bis eine Sekunde nach Ablauf der Zeit.
 
 **Etappe 4: Mehrere Geräte.** Realtime, Wiedereinstieg, Abwesenheit, Emojis, Textchat, Teststufe 2.
 Fertig, wenn mehrere Tabs eine Runde zu Ende spielen, während einer davon getrennt wird und zurückkommt.
 **Stopp:** Ich teste mit Freunden auf echten Handys.
+
+**Stand Etappe 4 (22.12.2026):** Fertig bis auf den Test auf echten Handys. Signal über den öffentlichen Kanal `schnauz-go-test` (nur Tisch und Nummer), Nachsehen alle 20 Sekunden, ohne Signal alle 3. Chat und Emojis: `app/api/go/chat`, höchstens 6 in 10 Sekunden je Spieler, schreiben darf nur, wer am Tisch sitzt. Nach einer Pause wird nur der letzte Zug animiert.
 
 **Etappe 5: Statistik und Freigabe vorbereiten.** Abschnitt 7 vollständig, inklusive Filter und der beiden Abfragen mit 1000-Zeilen-Grenze. Prüfe, dass Offline-Modus und bestehende Statistiken dieselben Zahlen zeigen wie vorher.
 **Stopp:** `GO_LIVE_ENABLED` stellst du erst auf mein ausdrückliches Wort um. Dann ist Schnauz Go auch ohne Testmodus sichtbar, Bots und Testpanel bleiben im Testmodus.

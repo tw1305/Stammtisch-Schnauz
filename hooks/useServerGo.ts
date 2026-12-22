@@ -1,14 +1,19 @@
 'use client'
 
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  TEST_HEADER, TOKEN_HEADER, type CommandInput, type LoginResponse, type ServerError, type TableResponse, type TableView,
+  GO_EVENT, TEST_HEADER, TOKEN_HEADER, goTopic, type ChatMessage, type CommandInput, type GoSignal, type LoginResponse,
+  type ServerError, type TableResponse, type TableView,
 } from '@/lib/go/api'
 import { isTestMode } from '@/lib/supabase/client'
 
 const TOKEN_KEY = 'schnauz_go_token'
-/** Longest wait between two looks at the table while the page is open. */
-const POLL_MS = 2_500
+/** Looks at the table without being told: rarely while signals arrive, often without them. */
+const LIVE_POLL_MS = 20_000
+const POLL_MS = 3_000
+/** Shortest time between two looks because of signals. */
+const SIGNAL_GAP_MS = 200
 /** ... and while the server can't run the game at all. */
 const BLOCKED_MS = 30_000
 const TIMEOUT_MS = 12_000
@@ -60,6 +65,12 @@ export async function resetPin(playerId: string, code: string): Promise<ServerEr
   }
 }
 
+let signalClient: SupabaseClient | null = null
+/** Its own connection for the signals: in test mode the app's normal client has none. */
+const signals = () => (signalClient ??= createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  auth: { persistSession: false, autoRefreshToken: false, storageKey: 'schnauz_go_signals' },
+}))
+
 export type ServerGo = ReturnType<typeof useServerGo>
 
 /** The online table: asks the server, sends commands. The server decides everything. */
@@ -71,9 +82,20 @@ export function useServerGo() {
   /** The server can't run the game at all (not set up, not released). */
   const [blocked, setBlocked] = useState<ServerError | null>(null)
   const [sending, setSending] = useState(false)
+  /** Test button: this device behaves as if it had lost its connection. */
+  const [cut, setCutState] = useState(false)
+  /** `live`: arrived while watching, not from the history. */
+  const [messages, setMessages] = useState<(ChatMessage & { live: boolean })[]>([])
 
   const started = useRef(0)
   const applied = useRef(0)
+  /** Newest state of the table on this device. */
+  const known = useRef<{ id: string; version: number } | null>(null)
+  /** Chat already here: table, last message, and whether the history has been loaded. */
+  const chatSeen = useRef<{ table: string; last: number } | null>(null)
+  const cutRef = useRef(false)
+  /** Signals from the server are arriving. */
+  const live = useRef(false)
   /** This device's clock minus the server's. */
   const offset = useRef<number | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -85,9 +107,11 @@ export function useServerGo() {
   }, [])
 
   const apply = useCallback((r: TableResponse, order: number) => {
-    // An older answer arriving late must not turn the table back.
-    if (order < applied.current) return
-    applied.current = order
+    // Answers can overtake each other. For the same table the version decides, otherwise the order.
+    const same = !!r.table && known.current?.id === r.table.id
+    if (same ? r.table!.version < known.current!.version : order < applied.current) return
+    applied.current = Math.max(applied.current, order)
+    known.current = r.table && { id: r.table.id, version: r.table.version }
     const diff = Date.now() - r.now
     // Small differences are only network delay; following them would make the countdown jump.
     if (offset.current === null || Math.abs(diff - offset.current) > 700) offset.current = diff
@@ -103,16 +127,28 @@ export function useServerGo() {
       if (prev && prev.id === t.id && prev.version === t.version && prev.round?.me === t.round?.me) return { ...t, round: prev.round }
       return { ...t, round: t.round && { ...t.round, deadline: t.round.deadline && t.round.deadline + shift } }
     })
+    if (!r.table) {
+      chatSeen.current = null
+      setMessages([])
+    } else if (r.messages && r.me) {
+      const first = chatSeen.current?.table !== r.table.id
+      const last = first ? 0 : chatSeen.current!.last
+      const added = r.messages.filter(m => m.id > last).map(m => ({ ...m, live: !first }))
+      chatSeen.current = { table: r.table.id, last: added.at(-1)?.id ?? last }
+      if (first || added.length > 0) setMessages(list => (first ? added : [...list, ...added].slice(-200)))
+    }
     if (r.error === 'notConfigured' || r.error === 'notLive') return schedule(BLOCKED_MS)
-    const due = r.table?.dueAt ? r.table.dueAt - r.now + 80 : POLL_MS
-    schedule(Math.min(POLL_MS, Math.max(300, due)))
+    const longest = live.current ? LIVE_POLL_MS : POLL_MS
+    // Usually one device reports a move that is due; the others then hear of it by signal.
+    const due = r.table?.dueAt ? r.table.dueAt - r.now + 80 + (live.current ? Math.random() * 400 : 0) : longest
+    schedule(Math.min(longest, Math.max(300, due)))
   }, [schedule])
 
   const refresh = useCallback(async () => {
-    if (document.hidden) return
+    if (document.hidden || cutRef.current) return
     const order = ++started.current
     try {
-      apply(await request<TableResponse>('table', 'GET'), order)
+      apply(await request<TableResponse>(`table?after=${chatSeen.current?.last ?? 0}`, 'GET'), order)
     } catch {
       setOnline(false)
       setLoaded(true)
@@ -136,6 +172,7 @@ export function useServerGo() {
 
   /** Sends a command; returns what went wrong. A lost answer is asked for once more with the same id. */
   const send = useCallback(async (command: CommandInput): Promise<ServerError | null> => {
+    if (cutRef.current) return 'offline'
     const body = { ...command, id: crypto.randomUUID() }
     setSending(true)
     try {
@@ -158,6 +195,59 @@ export function useServerGo() {
     }
   }, [apply, schedule])
 
+  // Signals: the server says that something has changed, this device then looks for itself.
+  useEffect(() => {
+    if (cut) return
+    let next = 0
+    let waiting: ReturnType<typeof setTimeout> | null = null
+    const look = () => {
+      if (waiting) return
+      waiting = setTimeout(() => {
+        waiting = null
+        next = Date.now() + SIGNAL_GAP_MS
+        refreshRef.current()
+      }, Math.max(0, next - Date.now()))
+    }
+    const channel = signals()
+      .channel(goTopic(isTestMode()))
+      .on('broadcast', { event: GO_EVENT }, ({ payload }: { payload: GoSignal }) => {
+        const table = known.current?.id === payload.table ? known.current : null
+        const news = !table || (payload.version ?? 0) > table.version || (payload.chat ?? 0) > (chatSeen.current?.last ?? 0)
+        if (news) look() // otherwise it is the echo of what I have just done
+      })
+      .subscribe(status => {
+        const was = live.current
+        live.current = status === 'SUBSCRIBED'
+        // Whatever happened while no signals came in is looked up now.
+        if (live.current !== was) look()
+      })
+    return () => {
+      live.current = false
+      if (waiting) clearTimeout(waiting)
+      void signals().removeChannel(channel)
+    }
+  }, [cut])
+
+  const setCut = useCallback((on: boolean) => {
+    cutRef.current = on
+    setCutState(on)
+    setOnline(!on)
+    if (on && timer.current) clearTimeout(timer.current)
+    if (!on) refreshRef.current()
+  }, [])
+
+  /** Says something at the table; returns what went wrong. */
+  const say = useCallback(async (kind: ChatMessage['kind'], body: string): Promise<ServerError | null> => {
+    if (cutRef.current) return 'offline'
+    try {
+      const r = await request<{ ok: boolean; error?: ServerError }>('chat', 'POST', { kind, body })
+      if (r.ok) await refresh()
+      return r.ok ? null : (r.error ?? 'failed')
+    } catch {
+      return 'failed'
+    }
+  }, [refresh])
+
   const login = useCallback(async (playerId: string, pin?: string, create = false): Promise<LoginResponse> => {
     try {
       const r = await request<LoginResponse>('login', 'POST', { playerId, pin, create })
@@ -173,9 +263,11 @@ export function useServerGo() {
 
   const logout = useCallback(() => {
     writeToken(null)
+    chatSeen.current = null
+    setMessages([])
     setMe(null)
     void refresh()
   }, [refresh])
 
-  return { table, me, loaded, online, blocked, sending, send, login, logout }
+  return { table, me, loaded, online, blocked, sending, messages, cut, setCut, send, say, login, logout }
 }

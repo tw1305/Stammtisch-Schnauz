@@ -1,12 +1,12 @@
 // Schnauz Go server without a database (docs/schnauz-go-prompt.md, section 5) — run with `npm test`.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { CommandInput, GoCommand, TableResponse } from '../lib/go/api.ts'
-import { ABANDONED_AFTER_MS, LATE_MS, OFFLINE_AFTER_MS, PIN_LOCK_MS } from '../lib/go/config.ts'
+import type { CommandInput, GoCommand, GoSignal, TableResponse } from '../lib/go/api.ts'
+import { ABANDONED_AFTER_MS, CHAT_LIMIT, CHAT_WINDOW_MS, LATE_MS, OFFLINE_AFTER_MS, PIN_LOCK_MS } from '../lib/go/config.ts'
 import type { GoAction } from '../lib/go/engine.ts'
 import { seededRandomInt } from '../lib/go/random.ts'
 import { AWAY_TURN_MS, HANDOVER_MS, TURN_MS } from '../lib/go/rules.ts'
-import { parseCommand } from '../lib/go/server/commands.ts'
+import { parseCommand, parseMessage } from '../lib/go/server/commands.ts'
 import { memoryStore } from '../lib/go/server/memory-store.ts'
 import { checkPin, hashPin } from '../lib/go/server/pin.ts'
 import { createService } from '../lib/go/server/service.ts'
@@ -19,7 +19,8 @@ function setup({ live = false, isTest = true, adminCode = 'ein-langer-code', see
   const clock = { now: 1_000_000 }
   const now = () => clock.now
   const store = memoryStore({ profiles: () => Array.from({ length: 12 }, (_, i) => uuid(i + 1)), now })
-  const make = () => createService({ store, random: seededRandomInt(seed), now, live, adminCode })
+  const signals: GoSignal[] = []
+  const make = () => createService({ store, random: seededRandomInt(seed), now, live, adminCode, notify: s => signals.push(s) })
   const go = make()
   let n = 1000
   const send = (token: string | null, c: CommandInput, id = uuid(n++)) => go.command(token, isTest, { id, ...c } as GoCommand)
@@ -48,7 +49,7 @@ function setup({ live = false, isTest = true, adminCode = 'ein-langer-code', see
     const { table } = await look(token)
     return send(token, { cmd: 'act', roundId: table!.round!.id, seq: table!.round!.log.at(-1)!.seq, action }, id)
   }
-  return { clock, store, go, make, send, look, join, good, playing, act, isTest }
+  return { clock, signals, store, go, make, send, look, join, good, playing, act, isTest }
 }
 const mover = (r: TableResponse) => (r.table!.round!.phase === 'dealer' ? r.table!.round!.dealer : r.table!.round!.turn)!
 
@@ -342,6 +343,51 @@ test('Echte Runde lässt sich nicht speichern: Sie bleibt liegen, bis es klappt'
   l.store.recordRound = recordRound
   await l.good(l.send(tokens[end.table!.host], { cmd: 'start' }))
   assert.equal(l.store.records.size, 1)
+})
+
+test('Signal: Jede Änderung wird gemeldet, nur mit Tisch und Nummer, reines Nachsehen nicht', async () => {
+  const { playing, act, look, signals, clock, good } = setup()
+  const { tokens, r } = await playing([A, B])
+  assert.deepEqual(signals.at(-1), { table: r.table!.id, version: r.table!.version })
+  const n = signals.length
+  await look(tokens[A])
+  await act(tokens[B], { type: 'look', packet: 0 }) // refused
+  assert.equal(signals.length, n)
+  await good(act(tokens[A], { type: 'look', packet: 0 }))
+  clock.now += TURN_MS + LATE_MS
+  await look(null) // carries out the timeout
+  assert.equal(signals.length, n + 2)
+  for (const s of signals) assert.deepEqual(Object.keys(s), ['table', 'version'])
+})
+
+test('Chat: nur wer am Tisch sitzt, lesbar nur angemeldet, mit Mengenbegrenzung, weg mit dem Tisch', async () => {
+  const { go, playing, join, look, send, good, signals, clock } = setup()
+  const { tokens, r } = await playing([A, B])
+  const hello = { kind: 'text', body: 'Servus' } as const
+  assert.equal(await go.chat(null, true, hello), 'login')
+  assert.equal(await go.chat(await join(D), true, hello), 'notSeated')
+  assert.equal(await go.chat(tokens[A], false, hello), 'notLive')
+  assert.equal(await go.chat(tokens[A], true, hello), null)
+  assert.deepEqual(signals.at(-1), { table: r.table!.id, chat: 1 }, 'der Text selbst geht nicht über den offenen Kanal')
+  assert.equal(await go.chat(tokens[B], true, { kind: 'emoji', body: '🔥' }), null)
+  assert.deepEqual((await look(tokens[B])).messages!.map(m => [m.id, m.playerId, m.body]), [[1, A, 'Servus'], [2, B, '🔥']])
+  assert.deepEqual((await go.view(tokens[B], true, 1)).messages!.map(m => m.id), [2])
+  assert.deepEqual((await look(null)).messages, [])
+  for (let i = 1; i < CHAT_LIMIT; i++) assert.equal(await go.chat(tokens[A], true, hello), null)
+  assert.equal(await go.chat(tokens[A], true, hello), 'tooFast')
+  assert.equal(await go.chat(tokens[B], true, hello), null, 'gilt für jeden einzeln')
+  clock.now += CHAT_WINDOW_MS
+  assert.equal(await go.chat(tokens[A], true, hello), null)
+  await good(send(tokens[A], { cmd: 'close' }))
+  await good(send(tokens[A], { cmd: 'open', stake: 3 }))
+  assert.deepEqual((await look(tokens[A])).messages, [])
+})
+
+test('Chat: Text wird bereinigt, Emojis nur aus der Leiste', () => {
+  assert.deepEqual(parseMessage({ kind: 'text', body: '  Hallo\n\u0000du\u202E ' }), { kind: 'text', body: 'Hallo du' })
+  assert.deepEqual(parseMessage({ kind: 'text', body: '<b>x</b>' }), { kind: 'text', body: '<b>x</b>' }, 'die App zeigt es als reinen Text')
+  assert.equal(parseMessage({ kind: 'text', body: '🍻'.repeat(200) })!.body.length, 400)
+  for (const bad of [{ kind: 'text', body: 'x'.repeat(201) }, { kind: 'text', body: ' \n ' }, { kind: 'text' }, { kind: 'emoji', body: '💩' }, { kind: 'bild', body: 'x' }]) assert.equal(parseMessage(bad), null)
 })
 
 test('Eingaben: Nur bekannte Befehle mit gültigen Werten kommen durch', () => {

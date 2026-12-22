@@ -1,5 +1,6 @@
 /** Schnauz Go server: the store in memory, for tests and for trying things out without the database. */
 import { PIN_LOCK_MS, PIN_TRIES } from '../config.ts'
+import type { ChatMessage } from '../api.ts'
 import type { RoundRecord } from '../record.ts'
 import type { GoStore, GoTable } from './store.ts'
 
@@ -13,6 +14,8 @@ export function memoryStore(opts: { profiles: () => Promise<string[]> | string[]
   const tables = new Map<string, GoTable>()
   const records = new Map<string, RoundRecord>()
   const pins = new Map<string, Pin>()
+  const chat: (ChatMessage & { tableId: string })[] = []
+  let nextMessage = 1
   const key = (id: string, isTest: boolean) => `${id}:${isTest}`
   const open = (isTest: boolean) => [...tables.values()].find(t => t.isTest === isTest && t.status === 'open')
 
@@ -34,11 +37,22 @@ export function memoryStore(opts: { profiles: () => Promise<string[]> | string[]
       const next = structuredClone({ ...t, version: t.version + 1 })
       for (const s of next.seats) s.lastSeen = Math.max(s.lastSeen, old.seats.find(o => o.playerId === s.playerId)?.lastSeen ?? 0)
       tables.set(t.id, next)
+      if (next.status === 'closed') for (let i = chat.length - 1; i >= 0; i--) if (chat[i].tableId === t.id) chat.splice(i, 1)
       return true
     },
     async touch(id, playerId, at) {
       const seat = tables.get(id)?.seats.find(s => s.playerId === playerId)
       if (seat) seat.lastSeen = at
+    },
+    async messages(id, after, limit) {
+      return chat.filter(m => m.tableId === id && m.id > after).slice(-limit).map(m => ({ id: m.id, playerId: m.playerId, kind: m.kind, body: m.body, at: m.at }))
+    },
+    async addMessage(id, m) {
+      chat.push({ ...m, id: nextMessage, tableId: id })
+      return nextMessage++
+    },
+    async messagesSince(id, playerId, since) {
+      return chat.filter(m => m.tableId === id && m.playerId === playerId && m.at > since).length
     },
     async profiles() {
       return opts.profiles()

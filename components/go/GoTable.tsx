@@ -34,6 +34,8 @@ type Props = {
   lifeLost: { key: string; ids: string[] } | null
   effects: GameEffect[]
   duel: boolean
+  /** Emojis just sent, by player. */
+  reactions?: Record<string, { id: number; emoji: string }>
   winStreaks?: Map<string, number>
   noobSigns?: Map<string, NoobSignState>
   rainClouds?: Set<string>
@@ -99,7 +101,7 @@ function Tag({ children, title, style }: { children: React.ReactNode; title: str
 }
 
 export default function GoTable({
-  view, players, bots, selectedMid, canPick, onPickMid, nameOf, stamp, lifeLost, effects, duel, winStreaks, noobSigns, rainClouds,
+  view, players, bots, selectedMid, canPick, onPickMid, nameOf, stamp, lifeLost, effects, duel, reactions, winStreaks, noobSigns, rainClouds,
 }: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -237,7 +239,7 @@ export default function GoTable({
           <div
             key={p.id}
             className="absolute flex flex-col items-center"
-            style={{ left: pos.x, top: pos.y - avatar / 2, translate: '-50% 0', zIndex: fx.length ? 40 : acted || isMover ? 20 : 12 }}
+            style={{ left: pos.x, top: pos.y - avatar / 2, translate: '-50% 0', zIndex: fx.length || reactions?.[p.id] ? 40 : acted || isMover ? 20 : 12 }}
           >
             <div className="relative shrink-0 rounded-full" data-go={`seat-${p.id}`} style={acted ? { boxShadow: `0 0 0 4px ${MOVE_COLOR[move.type]}, 0 0 0 6px #fff, 0 0 22px 8px ${MOVE_COLOR[move.type]}` } : undefined}>
               {isMover && view.deadline && <ClockRing key={view.deadline} deadline={view.deadline} total={p.away ? AWAY_TURN_MS : TURN_MS} size={avatar} />}
@@ -256,6 +258,11 @@ export default function GoTable({
                   }}
                 >
                   {MOVE_SHORT[move.type]}
+                </span>
+              )}
+              {reactions?.[p.id] && (
+                <span key={reactions[p.id].id} className="go-emoji pointer-events-none absolute left-1/2 top-1/2 z-40 leading-none" style={{ fontSize: Math.max(44, avatar * 0.8) }} role="img" aria-label={`${name}: ${reactions[p.id].emoji}`}>
+                  {reactions[p.id].emoji}
                 </span>
               )}
               {lost && (

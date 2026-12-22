@@ -1,6 +1,6 @@
 /** Schnauz Go server: checks what a browser has sent before anything else looks at it. */
-import type { GoCommand } from '../api.ts'
-import { MAX_STAKE, SEATS } from '../config.ts'
+import type { ChatMessage, GoCommand } from '../api.ts'
+import { EMOJIS, MAX_STAKE, MESSAGE_MAX, SEATS } from '../config.ts'
 import type { GoAction } from '../engine.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -44,4 +44,13 @@ export function parseCommand(v: unknown): GoCommand | null {
     default:
       return null
   }
+}
+
+/** A chat text without control characters, or one of our emojis; null if it is neither. */
+export function parseMessage(v: Record<string, unknown>): Pick<ChatMessage, 'kind' | 'body'> | null {
+  if (typeof v.body !== 'string') return null
+  if (v.kind === 'emoji') return (EMOJIS as readonly string[]).includes(v.body) ? { kind: 'emoji', body: v.body } : null
+  if (v.kind !== 'text') return null
+  const body = v.body.replace(/[\p{Cc}\u202A-\u202E\u2066-\u2069]+/gu, ' ').trim()
+  return body && [...body].length <= MESSAGE_MAX ? { kind: 'text', body } : null
 }

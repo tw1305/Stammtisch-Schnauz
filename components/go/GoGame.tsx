@@ -36,13 +36,14 @@ type Props = {
   tools?: React.ReactNode
   /** Hides the hand result once the round result is on screen. */
   resultOpen: boolean
+  reactions?: Record<string, { id: number; emoji: string }>
   winStreaks?: Map<string, number>
   noobSigns?: Map<string, NoobSignState>
   rainClouds?: Set<string>
 }
 
 export default function GoGame({
-  view, players, bots, roundNo, onAct, onNext, onLeave, onSkip, waitingFor = null, rushed = false, tools, resultOpen, winStreaks, noobSigns, rainClouds,
+  view, players, bots, roundNo, onAct, onNext, onLeave, onSkip, waitingFor = null, rushed = false, tools, resultOpen, reactions, winStreaks, noobSigns, rainClouds,
 }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const { flights, fly } = useCardFlights(root, view.me)
@@ -83,8 +84,11 @@ export default function GoGame({
     seen.current = { round: view.id, seq: last }
     // Reload in the middle of a hand: just show the table. A fresh deal is played.
     const from = prev?.round === view.id ? prev.seq : view.log.length === 1 ? 0 : last
-    const news = view.log.filter(e => e.seq > from)
-    if (news.length === 0 || rushed) return
+    const missed = view.log.filter(e => e.seq > from)
+    if (missed.length === 0 || rushed) return
+    // After a gap (phone locked, no connection) only the latest move is played, not all of them at once.
+    const moves = missed.flatMap((e, i) => ('player' in e && e.type !== 'look' ? [i] : []))
+    const news = moves.length > 1 || (moves.length === 1 && missed.some(e => e.type === 'deal')) ? missed.slice(moves.at(-1)) : missed
     for (const e of news) {
       fly(e, view.players.filter(p => !p.out).map(p => p.id), view.hand, isThrown(view.result) ? view.result!.by : [])
       if (e.type === 'deal') {
@@ -171,6 +175,7 @@ export default function GoGame({
           lifeLost={lifeLost}
           effects={effects}
           duel={duel}
+          reactions={reactions}
           winStreaks={winStreaks}
           noobSigns={noobSigns}
           rainClouds={rainClouds}

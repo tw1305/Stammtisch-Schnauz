@@ -5,8 +5,8 @@
  * names the version it is based on; if that is outdated, everything is read and checked again.
  */
 import { randomUUID } from 'node:crypto'
-import type { GoCommand, LoginResponse, ServerError, TableResponse } from '../api.ts'
-import { ADMIN_CODE_MIN } from '../config.ts'
+import type { ChatMessage, GoCommand, GoSignal, LoginResponse, ServerError, TableResponse } from '../api.ts'
+import { ADMIN_CODE_MIN, CHAT_HISTORY, CHAT_LIMIT, CHAT_WINDOW_MS } from '../config.ts'
 import type { RandomInt } from '../random.ts'
 import { toRoundRecord } from '../record.ts'
 import { checkPin, hashPin, hashToken, isPin, newToken, sameSecret } from './pin.ts'
@@ -17,16 +17,18 @@ const ATTEMPTS = 6
 const RECENT = 40
 const TOUCH_EVERY_MS = 15_000
 
-export type ServiceOptions = { store: GoStore; random: RandomInt; now?: () => number; live: boolean; adminCode?: string }
+export type ServiceOptions = { store: GoStore; random: RandomInt; now?: () => number; live: boolean; adminCode?: string; notify?: (s: GoSignal) => void }
 
-export function createService({ store, random, now = Date.now, live, adminCode }: ServiceOptions) {
+export function createService({ store, random, now = Date.now, live, adminCode, notify = () => {} }: ServiceOptions) {
   const ctx = () => ({ now: now(), random })
   const allowed = (isTest: boolean): ServerError | null => (isTest || live ? null : 'notLive')
   const whoIs = (token: string | null, isTest: boolean) => (token ? store.playerByToken(hashToken(token), isTest) : Promise.resolve(null))
 
   /** Saves the table; null if somebody else was faster. */
   async function save(t: GoTable): Promise<GoTable | null> {
-    return (await store.saveTable(t)) ? { ...t, version: t.version + 1 } : null
+    if (!(await store.saveTable(t))) return null
+    notify({ table: t.id, version: t.version + 1 })
+    return { ...t, version: t.version + 1 }
   }
 
   /** Writes a finished real round to the statistics. If that fails, the next request tries again. */
@@ -61,16 +63,19 @@ export function createService({ store, random, now = Date.now, live, adminCode }
     return { now: time, me, table: t && t.status === 'open' ? tableView(t, me, time) : null, ...(error && { error }) }
   }
 
-  async function view(token: string | null, isTest: boolean): Promise<TableResponse> {
+  /** `after`: id of the last chat message the device already has. */
+  async function view(token: string | null, isTest: boolean, after = 0): Promise<TableResponse> {
     const no = allowed(isTest)
     if (no) return respond(null, null, no)
     const [me, t] = await Promise.all([whoIs(token, isTest), current(isTest)])
     const seat = me && t?.seats.find(s => s.playerId === me && !s.isBot)
-    if (t && seat && now() - seat.lastSeen > TOUCH_EVERY_MS) {
-      await store.touch(t.id, me, now())
+    const touch = t && seat && now() - seat.lastSeen > TOUCH_EVERY_MS ? store.touch(t.id, me, now()) : null
+    const messages = t && me ? await store.messages(t.id, after, CHAT_HISTORY) : []
+    if (touch && seat) {
+      await touch
       seat.lastSeen = now()
     }
-    return respond(t, me)
+    return { ...respond(t, me), messages }
   }
 
   async function command(token: string | null, isTest: boolean, c: GoCommand): Promise<TableResponse> {
@@ -87,8 +92,9 @@ export function createService({ store, random, now = Date.now, live, adminCode }
         if (c.cmd !== 'open') return respond(null, me, 'noTable')
         const fresh = newTable(randomUUID(), isTest, me, c.stake, now())
         fresh.state.recent = [c.id]
-        if (await store.createTable(fresh)) return respond(fresh, me)
-        continue
+        if (!(await store.createTable(fresh))) continue
+        notify({ table: fresh.id, version: fresh.version })
+        return respond(fresh, me)
       }
       if (t.state.recent.includes(c.id)) return respond(t, me) // sent twice, already done
       const change = runCommand(t, me, c, { ...ctx(), profiles, newId: randomUUID() })
@@ -102,6 +108,19 @@ export function createService({ store, random, now = Date.now, live, adminCode }
       if (saved) return respond(await settle(saved), me)
     }
     return respond(await current(isTest), me, 'busy')
+  }
+
+  /** Chat text or emoji of somebody at the table. */
+  async function chat(token: string | null, isTest: boolean, m: Pick<ChatMessage, 'kind' | 'body'>): Promise<ServerError | null> {
+    const no = allowed(isTest)
+    if (no) return no
+    const [me, t] = await Promise.all([whoIs(token, isTest), store.openTable(isTest)])
+    if (!me) return 'login'
+    if (!t) return 'noTable'
+    if (!t.seats.some(s => s.playerId === me && !s.isBot)) return 'notSeated'
+    if ((await store.messagesSince(t.id, me, now() - CHAT_WINDOW_MS)) >= CHAT_LIMIT) return 'tooFast'
+    notify({ table: t.id, chat: await store.addMessage(t.id, { ...m, playerId: me, at: now() }) })
+    return null
   }
 
   /**
@@ -139,6 +158,6 @@ export function createService({ store, random, now = Date.now, live, adminCode }
     return null
   }
 
-  return { view, command, login, resetPin }
+  return { view, command, chat, login, resetPin }
 }
 export type GoService = ReturnType<typeof createService>

@@ -18,6 +18,8 @@ type Props = {
   players: Player[]
   onBack: () => void
   onBots: () => void
+  /** Opens the chat; shown to those who sit at the table. */
+  chat: React.ReactNode
 }
 
 const baseStake = () => {
@@ -48,7 +50,7 @@ const MAIN = 'min-h-14 w-full rounded-2xl bg-[#2E6B3A] text-base font-semibold t
 const SIDE = 'min-h-11 flex-1 rounded-xl border border-[#E4D9BF] bg-[#FFFDF7] px-2 text-sm font-semibold text-[#23201A] disabled:opacity-40'
 
 /** Between the rounds: log in, open a table or sit down, start. */
-export default function OnlineLobby({ go, send, players, onBack, onBots }: Props) {
+export default function OnlineLobby({ go, send, players, onBack, onBots, chat }: Props) {
   const { table, me, sending } = go
   const [asked, setAsked] = useState<Player | null>(null)
   const [stake, setStake] = useState(baseStake)
@@ -75,6 +77,7 @@ export default function OnlineLobby({ go, send, players, onBack, onBots }: Props
           <div className="mt-2 flex shrink-0 items-center gap-2.5 rounded-xl border border-[#E4D9BF] bg-[#FFFDF7] px-3 py-1.5">
             {mine && <PlayerAvatar name={mine.name} avatarUrl={mine.avatar_url} size={34} />}
             <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[#23201A]">{mine?.name ?? '?'}</span>
+            {table?.seats.some(s => s.playerId === me) && chat}
             <button onClick={go.logout} className="min-h-10 px-2 text-sm font-medium text-[#5F5746] underline">Wechseln</button>
           </div>
           {table

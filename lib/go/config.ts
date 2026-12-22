@@ -22,3 +22,11 @@ export const LATE_MS = 1_000
 export const BOT_THINK_MS = 3_000
 export const SEATS = 8
 export const MAX_STAKE = 500
+
+export const EMOJIS = ['😂', '🔥', '😱', '🍀', '👏', '😡', '🍻', '😴'] as const
+export const MESSAGE_MAX = 200
+/** At most so many messages and emojis per player in this time. */
+export const CHAT_LIMIT = 6
+export const CHAT_WINDOW_MS = 10_000
+/** So many messages are sent along when a device joins. */
+export const CHAT_HISTORY = 50

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CoinRain } from '@/components/ui/GameEffects'
 import RoundResultModal from '@/components/ui/RoundResultModal'
 import { useServerGo } from '@/hooks/useServerGo'
@@ -14,8 +14,10 @@ import { listNames, serverText } from '@/lib/go/text'
 import { computePlayerTotals, computeSeasonBalances, type TableTotals } from '@/lib/stats'
 import { createClient } from '@/lib/supabase/client'
 import type { Player, RoundPlayer, Season } from '@/types/database'
+import { ChatPanel, EmojiBar, IconButton } from './Chat'
 import GoGame from './GoGame'
 import OnlineLobby from './OnlineLobby'
+import OnlineTestPanel from './OnlineTestPanel'
 
 const RESULT_KEY = 'schnauz_go_online_result'
 /** The last round of a table on this device: its local session, and the result screen's extras. */
@@ -29,18 +31,31 @@ function readKept(): Kept | null {
   }
 }
 
+const READ_KEY = 'schnauz_go_read'
+/** Id of the last chat message read on this device. */
+function readUpTo(): number {
+  try {
+    return Number(sessionStorage.getItem(READ_KEY)) || 0
+  } catch {
+    return 0
+  }
+}
+
 type Stats = { key: string; totals: Map<string, TableTotals>; balances: Record<string, number> }
 
 /** Schnauz Go over the server: several devices, one table. For now only in test mode. */
 export default function OnlineGo({ players, season, onBack, onBots }: { players: Player[]; season: Season | null; onBack: () => void; onBots: () => void }) {
   const supabase = createClient()
   const go = useServerGo()
-  const { table, me } = go
+  const { table, me, messages, say } = go
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
   const [resultFor, setResultFor] = useState<string | null>(null)
   /** Finished round I have already left for the lobby. */
   const [closed, setClosed] = useState<string | null>(null)
   const [coinRain, setCoinRain] = useState(false)
+  const [open, setOpen] = useState<'chat' | 'emojis' | 'test' | null>(null)
+  const [reactions, setReactions] = useState<Record<string, { id: number; emoji: string }>>({})
+  const [read, setRead] = useState(readUpTo)
   const [kept, setKeptState] = useState(readKept)
   const [saved, setSaved] = useState(0)
   const [stats, setStats] = useState<Stats | null>(null)
@@ -65,6 +80,42 @@ export default function OnlineGo({ players, season, onBack, onBots }: { players:
     const t = setTimeout(() => setToast(null), 4000)
     return () => clearTimeout(t)
   }, [toast])
+
+  // Emojis pop up over the player, but only those sent while I'm watching.
+  const shown = useRef(0)
+  useEffect(() => {
+    const fresh = messages.filter(m => m.kind === 'emoji' && m.live && m.id > shown.current)
+    if (fresh.length === 0) return
+    shown.current = fresh.at(-1)!.id
+    setReactions(old => ({ ...old, ...Object.fromEntries(fresh.map(m => [m.playerId, { id: m.id, emoji: m.body }])) }))
+    for (const m of fresh) {
+      setTimeout(() => setReactions(old => {
+        if (old[m.playerId]?.id !== m.id) return old
+        const rest = { ...old }
+        delete rest[m.playerId]
+        return rest
+      }), 3000)
+    }
+  }, [messages])
+
+  const texts = useMemo(() => messages.filter(m => m.kind === 'text'), [messages])
+  const lastText = texts.at(-1)?.id ?? 0
+  useEffect(() => {
+    if (open !== 'chat' || lastText <= read) return
+    setRead(lastText) // eslint-disable-line react-hooks/set-state-in-effect
+    try {
+      sessionStorage.setItem(READ_KEY, String(lastText))
+    } catch {
+      /* shown as unread again after a reload */
+    }
+  }, [open, lastText, read])
+  const unread = open !== 'chat' && texts.some(m => m.id > read && m.playerId !== me)
+
+  const speak = useCallback(async (kind: 'text' | 'emoji', body: string) => {
+    const error = await say(kind, body)
+    if (error) setToast(t => ({ id: (t?.id ?? 0) + 1, text: serverText(error) }))
+    return !error
+  }, [say])
 
   const byId = useMemo(() => new Map(players.map(p => [p.id, p])), [players])
   const bots = useMemo(() => new Set(table?.seats.filter(s => s.isBot).map(s => s.playerId)), [table])
@@ -138,6 +189,10 @@ export default function OnlineGo({ players, season, onBack, onBots }: { players:
     if (round) setClosed(round.id)
   }
   const isHost = !!me && table?.host === me
+  const seated = !!me && !!table?.seats.some(s => s.playerId === me)
+  const toggle = (what: NonNullable<typeof open>) => setOpen(o => (o === what ? null : what))
+  const chatButton = <IconButton label={unread ? 'Chat öffnen, neue Nachrichten' : 'Chat öffnen'} icon="💬" dot={unread} onClick={() => toggle('chat')} />
+  const testButton = table?.isTest !== false && <IconButton label="Testpanel öffnen" icon="🧪" onClick={() => toggle('test')} />
   const resultPlayers: RoundPlayer[] = record && finished
     ? record.players.map(p => ({ ...p, id: p.player_id, round_id: finished.id, player: byId.get(p.player_id) }))
     : []
@@ -163,13 +218,29 @@ export default function OnlineGo({ players, season, onBack, onBots }: { players:
           }}
           waitingFor={waiting}
           resultOpen={resultFor === round.id}
+          reactions={reactions}
+          tools={
+            <>
+              {seated && <IconButton label="Emoji senden" icon="😊" onClick={() => toggle('emojis')} />}
+              {seated && chatButton}
+              {testButton}
+            </>
+          }
           winStreaks={stats ? new Map([...stats.totals].map(([id, t]) => [id, t.streak])) : undefined}
           noobSigns={noobSigns}
           rainClouds={rainClouds}
         />
       ) : (
-        <OnlineLobby go={go} send={c => void send(c)} players={players} onBack={onBack} onBots={onBots} />
+        <OnlineLobby go={go} send={c => void send(c)} players={players} onBack={onBack} onBots={onBots} chat={<>{chatButton}{testButton}</>} />
       )}
+
+      {open === 'emojis' && playing && (
+        <EmojiBar onClose={() => setOpen(null)} onPick={e => { setOpen(null); void speak('emoji', e) }} />
+      )}
+      {open === 'chat' && seated && (
+        <ChatPanel messages={texts} me={me!} players={byId} onSend={t => speak('text', t)} onClose={() => setOpen(null)} />
+      )}
+      {open === 'test' && <OnlineTestPanel go={go} send={c => void send(c)} onClose={() => setOpen(null)} />}
 
       {playing && meNow?.away && !finished && (
         <button onClick={() => void send({ cmd: 'back' })} className="absolute inset-0 z-[60] flex flex-col items-center justify-center gap-2 bg-black/60 text-white">
@@ -180,7 +251,7 @@ export default function OnlineGo({ players, season, onBack, onBots }: { players:
       )}
 
       {!go.online && (
-        <p role="status" className="absolute inset-x-0 top-0 z-[70] mx-auto w-fit rounded-b-xl bg-[#B3261E] px-4 py-1.5 text-sm font-semibold text-white shadow-lg">Keine Verbindung, neuer Versuch …</p>
+        <p role="status" className="absolute inset-x-0 top-0 z-[70] mx-auto w-fit rounded-b-xl bg-[#B3261E] px-4 py-1.5 text-sm font-semibold text-white shadow-lg">{go.cut ? 'Verbindung getrennt (Test)' : 'Keine Verbindung, neuer Versuch …'}</p>
       )}
       {toast && (
         <p key={toast.id} role="alert" className="absolute inset-x-6 bottom-24 z-[70] mx-auto w-fit max-w-sm rounded-xl bg-[#23201A] px-4 py-2.5 text-center text-sm font-medium text-white shadow-lg">{toast.text}</p>

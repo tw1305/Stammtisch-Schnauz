@@ -37,6 +37,19 @@ export function supabaseStore(db: SupabaseClient): GoStore {
     async touch(tableId, playerId, now) {
       await run(db.from('go_seats').update({ last_seen: new Date(now).toISOString() }).eq('table_id', tableId).eq('player_id', playerId))
     },
+    async messages(tableId, after, limit) {
+      const rows = await run<{ id: number; player_id: string; kind: 'text' | 'emoji'; body: string; created_at: string }[]>(
+        db.from('go_messages').select('id, player_id, kind, body, created_at').eq('table_id', tableId).gt('id', after).order('id', { ascending: false }).limit(limit)
+      )
+      return rows.reverse().map(m => ({ id: m.id, playerId: m.player_id, kind: m.kind, body: m.body, at: Date.parse(m.created_at) }))
+    },
+    async addMessage(tableId, m) {
+      const row = { table_id: tableId, player_id: m.playerId, kind: m.kind, body: m.body, created_at: new Date(m.at).toISOString() }
+      return (await run<{ id: number }>(db.from('go_messages').insert(row).select('id').single())).id
+    },
+    async messagesSince(tableId, playerId, since) {
+      return (await run<unknown[]>(db.from('go_messages').select('id').eq('table_id', tableId).eq('player_id', playerId).gt('created_at', new Date(since).toISOString()))).length
+    },
     async profiles() {
       return (await run<{ id: string }[]>(db.from('players').select('id').eq('is_active', true))).map(p => p.id)
     },
