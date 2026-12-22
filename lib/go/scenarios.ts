@@ -91,7 +91,7 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'schnauz-tausch', title: 'Schnauz durch Tausch', players: 4,
-    hint: 'Tausche die Gras 7 gegen den Eichel König.',
+    hint: 'Tausche die Laub 7 gegen den Eichel König.',
     build: ([me, a, b, c], ctx, id, stake) =>
       rigRound({ id, stake, playerIds: [me, a, b, c], dealerId: c, turn: me, hands: { [me]: ['EA', 'E10', 'G7'] }, middle: ['EK', 'H8', 'S9'] }, ctx),
   },

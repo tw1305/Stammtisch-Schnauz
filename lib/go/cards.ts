@@ -1,6 +1,6 @@
 /** Schnauz Go: cards of the 32-card Bavarian deck and what three of them are worth. */
 
-/** Eichel, Gras, Herz, Schellen */
+/** Eichel, Laub (G, from its other name Gras), Herz, Schellen */
 export type Suit = 'E' | 'G' | 'H' | 'S'
 /** 7–10, Unter, Ober, König, Ass */
 export type Rank = '7' | '8' | '9' | '10' | 'U' | 'O' | 'K' | 'A'
@@ -10,7 +10,7 @@ export const SUITS: readonly Suit[] = ['E', 'G', 'H', 'S']
 export const RANKS: readonly Rank[] = ['7', '8', '9', '10', 'U', 'O', 'K', 'A']
 export const DECK: readonly Card[] = SUITS.flatMap(s => RANKS.map(r => `${s}${r}` as Card))
 
-export const SUIT_NAMES: Record<Suit, string> = { E: 'Eichel', G: 'Gras', H: 'Herz', S: 'Schellen' }
+export const SUIT_NAMES: Record<Suit, string> = { E: 'Eichel', G: 'Laub', H: 'Herz', S: 'Schellen' }
 export const RANK_NAMES: Record<Rank, string> = {
   '7': '7', '8': '8', '9': '9', '10': '10', U: 'Unter', O: 'Ober', K: 'König', A: 'Ass',
 }

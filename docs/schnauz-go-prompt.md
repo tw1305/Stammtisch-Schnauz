@@ -30,7 +30,7 @@ Am Tisch sagen wir manchmal „Runde“, wenn wir ein Blatt meinen. Im Code gilt
 
 ### 3.1 Karten und Werte
 
-- 32 Karten, bayerisches Bild: Eichel, Gras, Herz, Schellen mit je 7, 8, 9, 10, Unter, Ober, König, Ass.
+- 32 Karten, bayerisches Bild: Eichel, Laub, Herz, Schellen mit je 7, 8, 9, 10, Unter, Ober, König, Ass.
 - Werte: Ass 11; Zehn, Unter, Ober und König je 10; Sieben, Acht und Neun nach Augen.
 - Ein Blatt auf der Hand hat 3 Karten. Es zählt der höchste zutreffende Wert:
 
