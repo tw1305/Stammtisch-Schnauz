@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { EMPTY_TOTALS, type PlayerTotals } from '@/lib/milestones'
+import { EMPTY_TOTALS, type PlayerTotals } from './milestones.ts'
 import type { Player, PlayerStats, Badge, HeadToHead, Session, Season, SessionBalancePoint, AchievementTally, SessionSummary, ScopeSummary } from '@/types/database'
 
 type Supa = SupabaseClient
@@ -229,8 +229,25 @@ type ScopeRound = {
   status: string
 }
 
-function roundIdsForScope(supabase: Supa, seasonId?: string | null): Promise<ScopeRound[]> {
-  return memo(supabase, `rounds:${seasonId ?? 'all'}`, () => loadScopeRounds(supabase, seasonId))
+/** Which rounds count: all, only those at the real table (incl. Saldovortrag), or only Schnauz Go. */
+export type StatsMode = 'all' | 'offline' | 'online'
+
+/** Completed rounds in scope. The filter works on the shared unfiltered result, so it costs no extra query. */
+function roundIdsForScope(supabase: Supa, seasonId?: string | null, mode: StatsMode = 'all'): Promise<ScopeRound[]> {
+  const all = memo(supabase, `rounds:${seasonId ?? 'all'}`, () => loadScopeRounds(supabase, seasonId))
+  if (mode === 'all') return all
+  return memo(supabase, `rounds:${seasonId ?? 'all'}:${mode}`, async () => {
+    const [rounds, online] = await Promise.all([all, onlineSessionIds(supabase)])
+    return rounds.filter(r => online.has(r.session_id) === (mode === 'online'))
+  })
+}
+
+/** Sessions played with Schnauz Go; none before the migration has run. */
+function onlineSessionIds(supabase: Supa): Promise<Set<string>> {
+  return memo(supabase, 'online-sessions', async () => {
+    const rows = await fetchAll<{ id: string }>(supabase, 'sessions', 'id', q => q.eq('mode', 'online')).catch(() => [])
+    return new Set(rows.map(s => s.id))
+  })
 }
 
 async function loadScopeRounds(supabase: Supa, seasonId?: string | null): Promise<ScopeRound[]> {
@@ -258,23 +275,32 @@ type ScopeRoundPlayer = {
   balance_change: number | null
 }
 
-/** Player rows of all completed rounds in scope (shared by key figures and player stats). */
-function scopeRoundPlayers(supabase: Supa, seasonId: string | null | undefined, rounds: ScopeRound[]) {
-  return memo(supabase, `rps:${seasonId ?? 'all'}`, () =>
-    fetchByIds<ScopeRoundPlayer>(supabase, 'round_players', '*', 'round_id', rounds.map(r => r.id))
+/** Player rows of the given rounds (loaded once per scope, shared by key figures, player stats and all filters). */
+async function scopeRoundPlayers(supabase: Supa, seasonId: string | null | undefined, rounds: ScopeRound[]) {
+  const all = await memo(supabase, `rps:${seasonId ?? 'all'}`, async () =>
+    fetchByIds<ScopeRoundPlayer>(supabase, 'round_players', '*', 'round_id', (await roundIdsForScope(supabase, seasonId)).map(r => r.id))
   )
+  return onlyOf(rounds, all)
 }
 
-function scopeFires(supabase: Supa, seasonId: string | null | undefined, rounds: ScopeRound[]) {
-  return memo(supabase, `fires:${seasonId ?? 'all'}`, () => loadFires(supabase, rounds.map(r => r.id)))
+async function scopeFires(supabase: Supa, seasonId: string | null | undefined, rounds: ScopeRound[]) {
+  const all = await memo(supabase, `fires:${seasonId ?? 'all'}`, async () =>
+    loadFires(supabase, (await roundIdsForScope(supabase, seasonId)).map(r => r.id))
+  )
+  return onlyOf(rounds, all)
+}
+
+function onlyOf<T extends { round_id: string }>(rounds: ScopeRound[], rows: T[]): T[] {
+  const ids = new Set(rounds.map(r => r.id))
+  return rows.filter(x => ids.has(x.round_id))
 }
 
 /**
  * Key figures for the statistics header: real rounds played, sessions with at
  * least one real round, average stake, average players per round and fires within the scope.
  */
-export async function computeScopeSummary(supabase: Supa, seasonId?: string | null): Promise<ScopeSummary> {
-  const rounds = await roundIdsForScope(supabase, seasonId)
+export async function computeScopeSummary(supabase: Supa, seasonId?: string | null, mode: StatsMode = 'all'): Promise<ScopeSummary> {
+  const rounds = await roundIdsForScope(supabase, seasonId, mode)
   const real = rounds.filter(r => r.round_number > 0)
   if (real.length === 0) return { rounds: 0, sessions: 0, avg_stake: 0, avg_players: 0, fires: 0 }
   const realIds = new Set(real.map(r => r.id))
@@ -293,15 +319,20 @@ export async function computeScopeSummary(supabase: Supa, seasonId?: string | nu
   }
 }
 
-/** Season-wide € balance per player (carry-over + all completed rounds of the season). */
-export async function computeSeasonBalances(supabase: Supa, seasonId: string): Promise<Record<string, number>> {
+/**
+ * Season-wide € balance per player (carry-over + all completed rounds of the season).
+ * `withoutGoRound`: leaves out this Schnauz Go round, i.e. the balances before it.
+ */
+export async function computeSeasonBalances(supabase: Supa, seasonId: string, withoutGoRound?: string): Promise<Record<string, number>> {
   const { data: sessions } = await supabase.from('sessions').select('id').eq('season_id', seasonId)
   const sessionIds = (sessions || []).map(s => s.id)
   // Paged/chunked loads: a long season can pass PostgREST's 1000-row cap.
   const rounds = sessionIds.length
-    ? await fetchByIds<{ id: string; status: string }>(supabase, 'rounds', 'id, status', 'session_id', sessionIds)
+    ? await fetchByIds<{ id: string; status: string; go_round_id?: string | null }>(
+        supabase, 'rounds', withoutGoRound ? 'id, status, go_round_id' : 'id, status', 'session_id', sessionIds
+      )
     : []
-  const roundIds = rounds.filter(r => r.status === 'completed').map(r => r.id)
+  const roundIds = rounds.filter(r => r.status === 'completed' && !(withoutGoRound && r.go_round_id === withoutGoRound)).map(r => r.id)
   const rps = roundIds.length
     ? await fetchByIds<{ player_id: string; balance_change: number | null }>(
         supabase, 'round_players', 'id, player_id, balance_change', 'round_id', roundIds
@@ -326,11 +357,13 @@ export type TableTotals = PlayerTotals
  * how many of their own most recent rounds they won in a row, regardless of
  * session or season boundaries, so sessions a player skipped don't break it:
  * 1 → golden ring, 2 → glowing golden ring, ON_FIRE_STREAK+ → ring of flames.
+ * `withoutGoRound`: leaves out this Schnauz Go round, i.e. the totals before it.
  */
-export async function computePlayerTotals(supabase: Supa, playerIds: string[]): Promise<Map<string, TableTotals>> {
+export async function computePlayerTotals(supabase: Supa, playerIds: string[], withoutGoRound?: string): Promise<Map<string, TableTotals>> {
   const result = new Map<string, TableTotals>()
   if (playerIds.length === 0) return result
-  type Meta = { started_at: string; status: string; round_number: number } | null
+  type Meta = { started_at: string; status: string; round_number: number; go_round_id?: string | null } | null
+  const round = `round:rounds(started_at, status, round_number${withoutGoRound ? ', go_round_id' : ''})`
   const [rows, fires] = await Promise.all([
     fetchByIds<{
       player_id: string
@@ -342,16 +375,16 @@ export async function computePlayerTotals(supabase: Supa, playerIds: string[]): 
     }>(
       supabase,
       'round_players',
-      'id, player_id, is_winner, was_first_eliminated, was_revived, revives_given, round:rounds(started_at, status, round_number)',
+      `id, player_id, is_winner, was_first_eliminated, was_revived, revives_given, ${round}`,
       'player_id',
       playerIds
     ),
     // Defensive: the round_fires table only exists after its migration.
     fetchByIds<{ player_id: string; round: Meta }>(
-      supabase, 'round_fires', 'id, player_id, round:rounds(started_at, status, round_number)', 'player_id', playerIds
+      supabase, 'round_fires', `id, player_id, ${round}`, 'player_id', playerIds
     ).catch(() => []),
   ])
-  const real = (m: Meta) => !!m && m.status === 'completed' && m.round_number > 0
+  const real = (m: Meta) => !!m && m.status === 'completed' && m.round_number > 0 && !(withoutGoRound && m.go_round_id === withoutGoRound)
 
   const history: Record<string, { at: number; won: boolean }[]> = {}
   for (const pid of playerIds) result.set(pid, { ...EMPTY_TOTALS })
@@ -387,9 +420,9 @@ export async function computePlayerTotals(supabase: Supa, playerIds: string[]): 
  */
 export async function computePlayerStats(
   supabase: Supa,
-  opts: { seasonId?: string | null; playerIds?: string[] } = {}
+  opts: { seasonId?: string | null; playerIds?: string[]; mode?: StatsMode } = {}
 ): Promise<PlayerStats[]> {
-  const [allPlayers, rounds] = await Promise.all([loadPlayers(supabase), roundIdsForScope(supabase, opts.seasonId)])
+  const [allPlayers, rounds] = await Promise.all([loadPlayers(supabase), roundIdsForScope(supabase, opts.seasonId, opts.mode)])
   const wanted = opts.playerIds ? new Set(opts.playerIds) : null
   const players = allPlayers.filter(p => (wanted ? wanted.has(p.id) : p.is_active))
   if (players.length === 0) return []
@@ -397,9 +430,9 @@ export async function computePlayerStats(
   const statsMap: Record<string, PlayerStats> = {}
   for (const p of players) statsMap[p.id] = emptyStats(p)
 
-  // When scoped to a single season, only surface players who actually played
-  // at least one real round in it (not every player who ever joined a session).
-  const scoped = opts.seasonId != null && opts.seasonId !== 'all'
+  // When scoped to a single season (or only table / online), only surface players who actually
+  // played at least one real round in it (not every player who ever joined a session).
+  const scoped = (opts.seasonId != null && opts.seasonId !== 'all') || (opts.mode ?? 'all') !== 'all'
   const finalize = (list: PlayerStats[]) =>
     scoped ? list.filter(s => s.rounds_played >= 1) : list
 
@@ -551,14 +584,15 @@ export function deriveBadges(allStats: PlayerStats[]): Record<string, Badge[]> {
  * player held each achievement. Achievements are scored independently per season.
  */
 export async function computeSeasonAchievements(
-  supabase: Supa
+  supabase: Supa,
+  mode: StatsMode = 'all'
 ): Promise<Record<string, AchievementTally[]>> {
   const { data: seasons } = await supabase.from('seasons').select('id')
   const counts: Record<string, Record<string, number>> = {}
   const best: Record<string, Record<string, number>> = {}
 
   // Seasons are independent: compute them all at once instead of one after another.
-  const perSeason = await Promise.all((seasons || []).map(season => computePlayerStats(supabase, { seasonId: season.id })))
+  const perSeason = await Promise.all((seasons || []).map(season => computePlayerStats(supabase, { seasonId: season.id, mode })))
   for (const stats of perSeason) {
     const badges = deriveBadges(stats)
     for (const [pid, list] of Object.entries(badges)) {
@@ -653,11 +687,10 @@ export async function computeBalanceTimeline(
   supabase: Supa,
   playerId: string
 ): Promise<SessionBalancePoint[]> {
-  const { data: rps } = await supabase
-    .from('round_players')
-    .select('round_id, balance_change')
-    .eq('player_id', playerId)
-  if (!rps || rps.length === 0) return []
+  const rps = await fetchAll<{ round_id: string; balance_change: number | null }>(
+    supabase, 'round_players', 'id, round_id, balance_change', q => q.eq('player_id', playerId)
+  )
+  if (rps.length === 0) return []
 
   const changeByRound: Record<string, number> = {}
   for (const rp of rps) {
@@ -668,28 +701,22 @@ export async function computeBalanceTimeline(
   if (roundIds.length === 0) return []
 
   // Only completed rounds count towards the balance (matches computePlayerStats).
-  const { data: rounds } = await supabase
-    .from('rounds')
-    .select('id, session_id')
-    .in('id', roundIds)
-    .eq('status', 'completed')
+  const rounds = (await fetchByIds<{ id: string; session_id: string; status: string }>(supabase, 'rounds', 'id, session_id, status', 'id', roundIds))
+    .filter(r => r.status === 'completed')
 
   const deltaBySession: Record<string, number> = {}
-  for (const r of (rounds || []) as { id: string; session_id: string }[]) {
+  for (const r of rounds) {
     deltaBySession[r.session_id] = (deltaBySession[r.session_id] ?? 0) + (changeByRound[r.id] ?? 0)
   }
   const sessionIds = Object.keys(deltaBySession)
   if (sessionIds.length === 0) return []
 
-  const { data: sessions } = await supabase
-    .from('sessions')
-    .select('*')
-    .in('id', sessionIds)
-    .order('started_at', { ascending: true })
+  const sessions = (await fetchByIds<Session>(supabase, 'sessions', '*', 'id', sessionIds))
+    .sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at))
 
   let cum = 0
   const points: SessionBalancePoint[] = []
-  for (const s of (sessions || []) as Session[]) {
+  for (const s of sessions) {
     const delta = deltaBySession[s.id] ?? 0
     cum += delta
     points.push({ session: s, delta, cumulative: cum })
@@ -699,24 +726,17 @@ export async function computeBalanceTimeline(
 
 /** Head-to-head record for one player across all completed real rounds. */
 export async function computeHeadToHead(supabase: Supa, playerId: string): Promise<HeadToHead[]> {
-  const { data: rounds } = await supabase
-    .from('rounds')
-    .select('id, round_number, winner_id')
-    .eq('status', 'completed')
-    .gt('round_number', 0)
-
-  const realRoundIds = (rounds || []).map(r => r.id)
-  if (realRoundIds.length === 0) return []
-  const winnerByRound: Record<string, string | null> = {}
-  for (const r of rounds || []) winnerByRound[r.id] = r.winner_id
-
-  const { data: rps } = await supabase
-    .from('round_players')
-    .select('round_id, player_id')
-    .in('round_id', realRoundIds)
+  const rounds = await fetchAll<{ id: string; winner_id: string | null }>(
+    supabase, 'rounds', 'id, winner_id', q => q.eq('status', 'completed').gt('round_number', 0)
+  )
+  if (rounds.length === 0) return []
+  const winnerByRound = Object.fromEntries(rounds.map(r => [r.id, r.winner_id]))
+  const rps = await fetchByIds<{ round_id: string; player_id: string }>(
+    supabase, 'round_players', 'id, round_id, player_id', 'round_id', rounds.map(r => r.id)
+  )
 
   const participantsByRound: Record<string, string[]> = {}
-  for (const rp of rps || []) {
+  for (const rp of rps) {
     if (!participantsByRound[rp.round_id]) participantsByRound[rp.round_id] = []
     participantsByRound[rp.round_id].push(rp.player_id)
   }

@@ -1,7 +1,10 @@
 import Link from 'next/link'
+import { GO_LIVE_ENABLED } from '@/lib/go/config'
 import { APP_VERSION } from '@/lib/patchnotes'
 
 const ITEMS = [
+  // Also reachable while a session is running at the real table, when the Spiel page shows that one.
+  ...(GO_LIVE_ENABLED ? [{ href: '/go', icon: '🌐', title: 'Schnauz Go', desc: 'Online spielen, jeder am eigenen Handy' }] : []),
   { href: '/regeln', icon: '📜', title: 'Regeln', desc: 'Das offizielle Regelwerk des Stammtischs' },
   { href: '/patchnotes', icon: '📰', title: 'Patch Notes', desc: `Was ist neu? · Version ${APP_VERSION}` },
   { href: '/einstellungen', icon: '⚙️', title: 'Einstellungen', desc: 'Basiseinsatz, Sound & Vibration, Animationen' },

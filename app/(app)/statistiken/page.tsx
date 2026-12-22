@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { formatBalance, getBalanceColor } from '@/lib/game-logic'
-import { computePlayerStats, deriveBadges, computeSeasonAchievements, computeScopeSummary, compareSeasonsDesc } from '@/lib/stats'
+import { computePlayerStats, deriveBadges, computeSeasonAchievements, computeScopeSummary, compareSeasonsDesc, type StatsMode } from '@/lib/stats'
 import BalanceSparkline from '@/components/ui/BalanceSparkline'
 import AchievementsInfoModal from '@/components/ui/AchievementsInfoModal'
 import type { Season, PlayerStats, Badge, AchievementTally, ScopeSummary } from '@/types/database'
@@ -24,17 +24,24 @@ const SORTS: { key: string; label: string; get: (s: PlayerStats) => number }[] =
   { key: 'comeback', label: 'Aus dem Jenseits', get: s => s.comebacks },
 ]
 
+const MODES: { key: StatsMode; label: string }[] = [
+  { key: 'all', label: 'Alle' },
+  { key: 'offline', label: 'Am Tisch' },
+  { key: 'online', label: 'Online' },
+]
+
 /** Achievement icons shown inline in a collapsed row before collapsing into "+X". */
 const MAX_INLINE_BADGES = 4
 
 /**
- * Results already computed during this visit (per season / "all"), so switching
+ * Results already computed during this visit (per season / "all" and filter), so switching
  * back is instant while a fresh copy loads in the background. Outside the
  * component, so they survive switching tabs.
  */
 const resultCache = new Map<string, { stats: PlayerStats[]; scope: ScopeSummary }>()
 const pageCache = new Map<'seasons', { list: Season[]; initial: string }>()
-const tallyCache = new Map<'tally', Record<string, AchievementTally[]>>()
+const tallyCache = new Map<StatsMode, Record<string, AchievementTally[]>>()
+const scopeKey = (seasonId: string, mode: StatsMode) => `${seasonId}|${mode}`
 
 function rankColor(i: number): string {
   if (i === 0) return '#D4AF37'
@@ -50,11 +57,12 @@ export default function StatistikenPage() {
   const [selectedSeasonId, setSelectedSeasonId] = useState<string | null>(() => pageCache.get('seasons')?.initial ?? null)
   const [sortKey, setSortKey] = useState<string>('balance')
   const first = pageCache.get('seasons')?.initial
-  const cachedFirst = first ? resultCache.get(first) : undefined
+  const cachedFirst = first ? resultCache.get(scopeKey(first, 'all')) : undefined
+  const [mode, setMode] = useState<StatsMode>('all')
   const [stats, setStats] = useState<PlayerStats[]>(() => cachedFirst?.stats ?? [])
   const [loading, setLoading] = useState(() => !cachedFirst)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
-  const [tally, setTally] = useState<Record<string, AchievementTally[]>>(() => tallyCache.get('tally') ?? {})
+  const [tally, setTally] = useState<Record<string, AchievementTally[]>>(() => tallyCache.get('all') ?? {})
   const [showInfo, setShowInfo] = useState(false)
   const [scope, setScope] = useState<ScopeSummary | null>(() => cachedFirst?.scope ?? null)
 
@@ -67,10 +75,11 @@ export default function StatistikenPage() {
     })
   }
 
-  useEffect(() => { loadSeasons(); loadTally() }, [])
-  const seasonRef = useRef(selectedSeasonId)
-  seasonRef.current = selectedSeasonId
-  useEffect(() => { if (selectedSeasonId) loadStats(selectedSeasonId) }, [selectedSeasonId])
+  useEffect(() => { loadSeasons() }, [])
+  // What is selected right now, so an answer for an earlier selection isn't shown.
+  const wantedRef = useRef('')
+  useEffect(() => { loadTally(mode) }, [mode])
+  useEffect(() => { if (selectedSeasonId) loadStats(selectedSeasonId, mode) }, [selectedSeasonId, mode])
 
   async function loadSeasons() {
     // Oldest → newest, so the dropdown reads "Alle Seasons" then chronological.
@@ -83,25 +92,30 @@ export default function StatistikenPage() {
     setSelectedSeasonId(cur => cur ?? initial)
   }
 
-  async function loadTally() {
-    const result = await computeSeasonAchievements(supabase)
-    tallyCache.set('tally', result)
-    setTally(result)
+  const modeRef = useRef(mode)
+  async function loadTally(m: StatsMode) {
+    modeRef.current = m
+    setTally(tallyCache.get(m) ?? {})
+    const result = await computeSeasonAchievements(supabase, m)
+    tallyCache.set(m, result)
+    if (modeRef.current === m) setTally(result)
   }
 
-  async function loadStats(seasonId: string) {
-    // Show what we already have for this season right away (never the previous season's numbers).
-    const cached = resultCache.get(seasonId)
+  async function loadStats(seasonId: string, m: StatsMode) {
+    // Show what we already have for this selection right away (never the previous one's numbers).
+    const key = scopeKey(seasonId, m)
+    wantedRef.current = key
+    const cached = resultCache.get(key)
     setStats(cached?.stats ?? [])
     setScope(cached?.scope ?? null)
     setLoading(!cached)
     const [result, summary] = await Promise.all([
-      computePlayerStats(supabase, { seasonId }),
-      computeScopeSummary(supabase, seasonId),
+      computePlayerStats(supabase, { seasonId, mode: m }),
+      computeScopeSummary(supabase, seasonId, m),
     ])
-    resultCache.set(seasonId, { stats: result, scope: summary })
+    resultCache.set(key, { stats: result, scope: summary })
     // Ignore a stale response if the selection changed while loading.
-    if (seasonRef.current !== seasonId) return
+    if (wantedRef.current !== key) return
     setStats(result)
     setScope(summary)
     setLoading(false)
@@ -151,6 +165,19 @@ export default function StatistikenPage() {
           </select>
         </div>
 
+        <div className="mt-2 grid grid-cols-3 rounded-xl border border-[#E4D9BF] bg-[#FBF6EA] p-0.5" role="group" aria-label="Welche Runden zählen">
+          {MODES.map(m => (
+            <button
+              key={m.key}
+              onClick={() => setMode(m.key)}
+              aria-pressed={mode === m.key}
+              className={`min-h-9 rounded-[10px] text-sm font-semibold transition-colors ${mode === m.key ? 'bg-[#2E6B3A] text-white' : 'text-[#5F5746]'}`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
         {/* Key figures for the selected scope */}
         {scope && (
           <div className="mt-3 grid grid-cols-5 bg-[#FBF6EA] border border-[#E4D9BF] rounded-xl divide-x divide-[#E4D9BF]">
@@ -168,7 +195,9 @@ export default function StatistikenPage() {
         {loading ? (
           <div className="text-center text-[#7C7461] py-10">Laden...</div>
         ) : sorted.length === 0 ? (
-          <div className="text-center text-[#7C7461] py-10">Noch keine Statistiken vorhanden.</div>
+          <div className="text-center text-[#7C7461] py-10">
+            {mode === 'online' ? 'Hier gibt es noch keine Online-Runden.' : 'Noch keine Statistiken vorhanden.'}
+          </div>
         ) : (
           sorted.map((s, i) => {
             const isOpen = expanded.has(s.player.id)

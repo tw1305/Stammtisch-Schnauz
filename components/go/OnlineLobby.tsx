@@ -17,7 +17,8 @@ type Props = {
   send: (c: CommandInput) => void
   players: Player[]
   onBack: () => void
-  onBots: () => void
+  /** Switch to the bot table; only in test mode. */
+  onBots?: () => void
   /** Opens the chat; shown to those who sit at the table. */
   chat: React.ReactNode
 }

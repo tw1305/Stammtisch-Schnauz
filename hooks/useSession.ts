@@ -164,6 +164,7 @@ export function useSession() {
     )
     // First round of a session: whoever lost (was first out of) the most recent
     // round ever played deals again, if they're at the table; else the first seat.
+    // Only rounds at the real table count, not those of Schnauz Go.
     let firstDealer = playerIds[0]
     const { data: lastRound } = await supabase
       .from('rounds')
@@ -171,6 +172,7 @@ export function useSession() {
       .eq('status', 'completed')
       .gt('round_number', 0)
       .neq('session_id', sess.id)
+      .is('go_round_id', null)
       .order('started_at', { ascending: false })
       .limit(1)
     if (lastRound && lastRound.length > 0) {

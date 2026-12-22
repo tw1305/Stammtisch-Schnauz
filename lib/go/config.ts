@@ -4,7 +4,7 @@
  * While false the server only accepts test tables, whose rounds never reach the statistics.
  * Only to be changed on Tom's explicit word (docs/schnauz-go-prompt.md, section 8.1).
  */
-export const GO_LIVE_ENABLED = false
+export const GO_LIVE_ENABLED: boolean = false
 
 /** Wrong PINs in a row until the profile is locked, and for how long. */
 export const PIN_TRIES = 5

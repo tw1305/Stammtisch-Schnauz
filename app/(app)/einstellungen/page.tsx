@@ -23,6 +23,7 @@ import {
 } from '@/lib/feedback'
 import EffectPreview from '@/components/ui/EffectPreview'
 import PinReset from '@/components/go/PinReset'
+import { GO_LIVE_ENABLED } from '@/lib/go/config'
 
 const SOUND_TESTS = [
   { label: '🪦 Raus', play: feedbackEliminate },
@@ -239,6 +240,8 @@ export default function EinstellungenPage() {
             </div>
           )}
         </div>
+
+        {GO_LIVE_ENABLED && !testOn && <PinReset />}
 
         {/* Link to player management */}
         <Link

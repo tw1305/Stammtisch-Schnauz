@@ -11,6 +11,7 @@ import { CoinRain } from '@/components/ui/GameEffects'
 import RoundResultModal from '@/components/ui/RoundResultModal'
 import { TEST_BANNER_HEIGHT } from '@/components/ui/TestModeBanner'
 import { useLocalGo } from '@/hooks/useLocalGo'
+import { GO_LIVE_ENABLED } from '@/lib/go/config'
 import { useSessionMarks } from '@/hooks/useSessionMarks'
 import { stormFor, possibleWin } from '@/lib/effects'
 import { animationsEnabled, feedbackWinner, initFeedback } from '@/lib/feedback'
@@ -22,7 +23,8 @@ import { createClient, isTestMode } from '@/lib/supabase/client'
 import type { Player, RoundPlayer, Season } from '@/types/database'
 
 /** The game fills the screen; the negative margin cancels the layout's space for the bottom nav (hidden here). */
-const SCREEN: React.CSSProperties = { height: `calc(100dvh - ${TEST_BANNER_HEIGHT}px - env(safe-area-inset-bottom))`, marginBottom: '-6rem' }
+const screen = (banner: number): React.CSSProperties => ({ height: `calc(100dvh - ${banner}px - env(safe-area-inset-bottom))`, marginBottom: '-6rem' })
+const SCREEN = screen(TEST_BANNER_HEIGHT)
 
 const noSubscription = () => () => {}
 
@@ -30,7 +32,7 @@ export default function GoPage() {
   // null while rendering on the server: test mode is only known on the device.
   const testMode = useSyncExternalStore(noSubscription, isTestMode, () => null)
   if (testMode === null) return null
-  if (!testMode) {
+  if (!testMode && !GO_LIVE_ENABLED) {
     return (
       <div className="mx-auto max-w-md px-6 pt-16 text-center">
         <h1 className="font-[family-name:var(--font-display)] text-3xl font-bold text-[#23201A]">Schnauz Go</h1>
@@ -39,18 +41,18 @@ export default function GoPage() {
       </div>
     )
   }
-  return <GoStart />
+  return <GoStart testMode={testMode} />
 }
 
 const MODE_KEY = 'schnauz_go_mode'
 
-/** Loads players and season, then either the bot table on this device or the online table. */
-function GoStart() {
+/** Loads players and season, then the online table or (only in test mode) the bot table on this device. */
+function GoStart({ testMode }: { testMode: boolean }) {
   const router = useRouter()
   const supabase = createClient()
   const [players, setPlayers] = useState<Player[] | null>(null)
   const [season, setSeason] = useState<Season | null>(null)
-  const [online, setOnline] = useState(() => sessionStorage.getItem(MODE_KEY) === 'online')
+  const [online, setOnline] = useState(() => !testMode || sessionStorage.getItem(MODE_KEY) === 'online')
 
   useEffect(() => {
     initFeedback()
@@ -72,8 +74,8 @@ function GoStart() {
   if (!players) return <div className="flex min-h-[60vh] items-center justify-center text-[#7C7461]">Laden...</div>
   if (!online) return <LocalGo players={players} season={season} onOnline={() => choose(true)} />
   return (
-    <div style={SCREEN}>
-      <OnlineGo players={players} season={season} onBack={() => router.push('/spiel')} onBots={() => choose(false)} />
+    <div style={testMode ? SCREEN : screen(0)}>
+      <OnlineGo players={players} season={season} onBack={() => router.push('/spiel')} onBots={testMode ? () => choose(false) : undefined} />
     </div>
   )
 }

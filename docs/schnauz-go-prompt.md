@@ -273,4 +273,6 @@ Fertig, wenn mehrere Tabs eine Runde zu Ende spielen, während einer davon getre
 **Etappe 5: Statistik und Freigabe vorbereiten.** Abschnitt 7 vollständig, inklusive Filter und der beiden Abfragen mit 1000-Zeilen-Grenze. Prüfe, dass Offline-Modus und bestehende Statistiken dieselben Zahlen zeigen wie vorher.
 **Stopp:** `GO_LIVE_ENABLED` stellst du erst auf mein ausdrückliches Wort um. Dann ist Schnauz Go auch ohne Testmodus sichtbar, Bots und Testpanel bleiben im Testmodus.
 
+**Stand Etappe 5 (22.12.2026):** Vorbereitet, `GO_LIVE_ENABLED` ist `false`. Filter auf der Statistikseite (Profil und Rückblick zählen immer alles), Kennzeichnung der Sessions, erster Geber nur aus Runden am Tisch, Abfragen über 1000 Zeilen. Alle Kennzahlen vorher und nachher verglichen: identisch. Zur Freigabe: `GO_LIVE_ENABLED = true`, Version 3.0.0 mit Patch Note, danach die erste echte Runde gemeinsam prüfen (der echte Modus ist nur durch automatische Tests abgedeckt).
+
 Nach jeder Etappe: Sag mir kurz, was jetzt geht, wie ich es ausprobiere, was offen ist und welche Annahmen du getroffen hast.

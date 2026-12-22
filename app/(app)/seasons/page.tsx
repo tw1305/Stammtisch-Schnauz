@@ -406,6 +406,9 @@ export default function SeasonsPage() {
                         </span>
                         <span className="min-w-0">
                           <span className="text-[#23201A] text-sm font-semibold">Session {number}</span>
+                          {session.mode === 'online' && (
+                            <span className="ml-1.5 whitespace-nowrap rounded-full bg-[#5B3F99]/10 px-2 py-0.5 text-[11px] font-semibold text-[#5B3F99]">🌐 Online</span>
+                          )}
                           <span className="text-[#7C7461] text-xs ml-2">
                             {new Date(session.started_at).toLocaleDateString('de-DE')}
                             {' · '}{summary.rounds} {summary.rounds === 1 ? 'Runde' : 'Runden'}
@@ -660,11 +663,10 @@ function RoundEditor({
             .lt('started_at', round.started_at)
           const priorIds = (priorRounds || []).map(r => r.id).filter(id => id !== round.id)
           if (priorIds.length > 0) {
-            const { data: priorRps } = await supabase
-              .from('round_players')
-              .select('player_id, balance_change')
-              .in('round_id', priorIds)
-            for (const rp of priorRps || []) {
+            const priorRps = await fetchByIds<{ player_id: string; balance_change: number | null }>(
+              supabase, 'round_players', 'id, player_id, balance_change', 'round_id', priorIds
+            )
+            for (const rp of priorRps) {
               if (rp.balance_change != null) before[rp.player_id] = (before[rp.player_id] ?? 0) + rp.balance_change
             }
           }

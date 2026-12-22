@@ -11,6 +11,7 @@ import { STAKE_OPTIONS } from '@/lib/game-logic'
 import GameTable, { measureTokens, type TokenSpots } from '@/components/ui/GameTable'
 import { NAV_HEIGHT } from '@/components/ui/BottomNav'
 import { TEST_BANNER_HEIGHT, useTestMode } from '@/components/ui/TestModeBanner'
+import { GO_LIVE_ENABLED } from '@/lib/go/config'
 import RoundResultModal from '@/components/ui/RoundResultModal'
 import SessionEndModal, { type SeasonSummary } from '@/components/ui/SessionEndModal'
 import type { SessionSummary } from '@/components/ui/SessionSummaryModal'
@@ -369,12 +370,12 @@ export default function SpielPage() {
             >
               ▶ Session starten
             </button>
-            {testMode && (
+            {(testMode || GO_LIVE_ENABLED) && (
               <button
                 onClick={() => router.push('/go')}
                 className="mt-2 shrink-0 w-full bg-[#5B3F99]/10 border border-[#5B3F99]/40 text-[#5B3F99] font-semibold rounded-2xl py-3 text-sm transition-colors"
               >
-                🌐 Schnauz Go <span className="font-medium opacity-80">· online spielen (Prototyp)</span>
+                🌐 Schnauz Go <span className="font-medium opacity-80">· online spielen{testMode ? ' (Prototyp)' : ''}</span>
               </button>
             )}
           </>

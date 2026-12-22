@@ -49,6 +49,10 @@ export type TableView = {
   ready: string[]
   /** The finished round for result screen and statistics. */
   record: RoundRecord | null
+  /** The finished round is in the statistics (never at test tables). */
+  saved: boolean
+  /** Session of the real rounds at this table, once the first one is saved. */
+  sessionId: string | null
   /** When the server has something to do without anybody moving (server time). */
   dueAt: number | null
 }

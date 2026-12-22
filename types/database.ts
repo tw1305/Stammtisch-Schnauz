@@ -24,6 +24,8 @@ export type Session = {
   ended_at: string | null
   status: 'active' | 'completed'
   dealer_player_id?: string | null
+  /** 'online' for Schnauz Go; missing before the migration, then everything is 'offline'. */
+  mode?: 'offline' | 'online'
 }
 
 export type SessionPlayer = {
@@ -46,6 +48,8 @@ export type Round = {
   started_at: string
   ended_at: string | null
   status: 'active' | 'completed'
+  /** Set for rounds played with Schnauz Go. */
+  go_round_id?: string | null
 }
 
 export type RoundPlayer = {

@@ -187,6 +187,8 @@ export function tableView(t: GoTable, playerId: string | null, now: number): Tab
     running: isRunning(t),
     round: round && viewFor(round, playerId),
     record: round?.phase === 'finished' ? toRoundRecord(round) : null,
+    saved: !!round && t.state.recorded === round.id,
+    sessionId: t.sessionId,
     dueAt: !isRunning(t) ? null : botAt ?? round!.deadline! + (round!.phase === 'handover' ? 0 : LATE_MS),
   }
 }

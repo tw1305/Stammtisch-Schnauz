@@ -11,8 +11,8 @@ import type { CommandInput } from '@/lib/go/api'
 import { saveTestRound } from '@/lib/go/local-store'
 import { roundOutcome, type Outcome } from '@/lib/go/outcome'
 import { listNames, serverText } from '@/lib/go/text'
-import { computePlayerTotals, computeSeasonBalances, type TableTotals } from '@/lib/stats'
-import { createClient } from '@/lib/supabase/client'
+import { clearStatsCache, computePlayerTotals, computeSeasonBalances, type TableTotals } from '@/lib/stats'
+import { createClient, isTestMode } from '@/lib/supabase/client'
 import type { Player, RoundPlayer, Season } from '@/types/database'
 import { ChatPanel, EmojiBar, IconButton } from './Chat'
 import GoGame from './GoGame'
@@ -43,9 +43,13 @@ function readUpTo(): number {
 
 type Stats = { key: string; totals: Map<string, TableTotals>; balances: Record<string, number> }
 
-/** Schnauz Go over the server: several devices, one table. For now only in test mode. */
-export default function OnlineGo({ players, season, onBack, onBots }: { players: Player[]; season: Season | null; onBack: () => void; onBots: () => void }) {
+/**
+ * Schnauz Go over the server: several devices, one table. In test mode finished rounds go into this
+ * device's test data; otherwise the server has written them to the statistics and they are read from there.
+ */
+export default function OnlineGo({ players, season, onBack, onBots }: { players: Player[]; season: Season | null; onBack: () => void; onBots?: () => void }) {
   const supabase = createClient()
+  const [testMode] = useState(isTestMode)
   const go = useServerGo()
   const { table, me, messages, say } = go
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null)
@@ -124,8 +128,9 @@ export default function OnlineGo({ players, season, onBack, onBots }: { players:
   const mine = kept && table && kept.tableId === table.id ? kept : null
   const ids = round ? round.players.map(p => p.id).join(',') : ''
 
-  // Streaks and balances from this device's test data, as at the bot table.
-  const statsKey = `${ids}|${season?.id ?? ''}|${saved}`
+  // Streaks and balances, loaded again after every saved round.
+  const savedLive = !testMode && record && table?.saved ? record.round.go_round_id : null
+  const statsKey = `${ids}|${season?.id ?? ''}|${saved}|${savedLive ?? ''}`
   useEffect(() => {
     if (!ids || !season) return
     let cancelled = false
@@ -137,9 +142,11 @@ export default function OnlineGo({ players, season, onBack, onBots }: { players:
 
   // Test table: the finished round goes into the local test data only, never to the server's statistics.
   const ready = stats?.key === statsKey ? stats : null
-  const outcome = record && mine?.roundId === record.round.go_round_id ? mine.outcome : null
+  const [liveOutcome, setLiveOutcome] = useState<{ roundId: string; outcome: Outcome } | null>(null)
+  const ownOutcome = testMode ? mine : liveOutcome
+  const outcome = record && ownOutcome?.roundId === record.round.go_round_id ? ownOutcome.outcome : null
   const tableId = table?.id
-  const sessionId = mine?.sessionId ?? null
+  const sessionId = (testMode ? mine?.sessionId : table?.sessionId) ?? null
   useEffect(() => {
     if (!record || !table?.isTest || !tableId || !season || !ready || outcome) return
     const roundId = record.round.go_round_id
@@ -158,7 +165,20 @@ export default function OnlineGo({ players, season, onBack, onBots }: { players:
     return () => { cancelled = true }
   }, [record, table?.isTest, tableId, season, ready, outcome, sessionId, byId, setKept])
 
-  const { noobSigns, rainClouds } = useSessionMarks(sessionId, table?.running ? (round?.id ?? null) : null, `${saved}`)
+  // Real table: the round is already in the statistics, so streak and milestones start from the values without it.
+  useEffect(() => {
+    if (!record || !savedLive || !season || outcome) return
+    let cancelled = false
+    clearStatsCache()
+    Promise.all([computePlayerTotals(supabase, ids.split(','), savedLive), computeSeasonBalances(supabase, season.id, savedLive)])
+      .then(([totals, balances]) => {
+        if (!cancelled) setLiveOutcome({ roundId: savedLive, outcome: roundOutcome(record, totals, balances, id => byId.get(id)?.name ?? '?') })
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [supabase, record, savedLive, season, outcome, ids, byId])
+
+  const { noobSigns, rainClouds } = useSessionMarks(sessionId, table?.running ? (round?.id ?? null) : null, `${saved}|${savedLive ?? ''}`)
 
   if (!go.loaded) return <div className="flex h-full items-center justify-center text-[#7C7461]">Verbinde …</div>
   if (go.blocked) {
@@ -166,7 +186,7 @@ export default function OnlineGo({ players, season, onBack, onBots }: { players:
       <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center px-6 text-center">
         <p className="font-[family-name:var(--font-display)] text-2xl font-bold text-[#23201A]">Noch nicht so weit</p>
         <p className="mt-2 text-[#5F5746]">{serverText(go.blocked)}</p>
-        <button onClick={onBots} className="mt-6 min-h-12 rounded-2xl bg-[#2E6B3A] px-6 font-semibold text-white">Gegen Bots spielen</button>
+        {onBots && <button onClick={onBots} className="mt-6 min-h-12 rounded-2xl bg-[#2E6B3A] px-6 font-semibold text-white">Gegen Bots spielen</button>}
         <button onClick={onBack} className="mt-2 min-h-11 px-6 text-sm font-semibold text-[#5F5746]">Zurück</button>
       </div>
     )
@@ -192,7 +212,7 @@ export default function OnlineGo({ players, season, onBack, onBots }: { players:
   const seated = !!me && !!table?.seats.some(s => s.playerId === me)
   const toggle = (what: NonNullable<typeof open>) => setOpen(o => (o === what ? null : what))
   const chatButton = <IconButton label={unread ? 'Chat öffnen, neue Nachrichten' : 'Chat öffnen'} icon="💬" dot={unread} onClick={() => toggle('chat')} />
-  const testButton = table?.isTest !== false && <IconButton label="Testpanel öffnen" icon="🧪" onClick={() => toggle('test')} />
+  const testButton = testMode && <IconButton label="Testpanel öffnen" icon="🧪" onClick={() => toggle('test')} />
   const resultPlayers: RoundPlayer[] = record && finished
     ? record.players.map(p => ({ ...p, id: p.player_id, round_id: finished.id, player: byId.get(p.player_id) }))
     : []
