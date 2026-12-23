@@ -85,7 +85,7 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, pausedLeft,
     const seen = view.packets!.seen
     return (
       <div className="px-3 pt-1.5 pb-3">
-        <StatusBar {...bar} action={null} prompt={seen ? 'Behalten oder hinlegen?' : 'Du gibst!'} value={seen && scoreLabel(scoreHand(seen))} lives={<Lives p={me} size={9} />} deadline={view.deadline} />
+        <StatusBar {...bar} action={null} prompt={seen ? 'Behalten oder hinlegen?' : 'Du gibst!'} value={seen && scoreLabel(scoreHand(seen))} lives={<Lives p={me} size={12} />} deadline={view.deadline} />
         {seen ? (
           <>
             <div className="mt-2 flex justify-center gap-2">
@@ -157,7 +157,7 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, pausedLeft,
         {...bar}
         prompt={prompt}
         value={view.score && !thrown ? scoreLabel(view.score) : null}
-        lives={<Lives p={me} size={9} />}
+        lives={<Lives p={me} size={12} />}
         deadline={myMove ? view.deadline : null}
       />
 

@@ -71,17 +71,23 @@ function ClockRing({ deadline, total, size }: { deadline: number; total: number;
   )
 }
 
-export function Lives({ p, size = 8 }: { p: Pick<PlayerView, 'lives' | 'out'>; size?: number }) {
+/** Hearts: red ones are left, empty ones are lost. `narrow`: for the small name plates. */
+export function Lives({ p, size = 11, narrow = false }: { p: Pick<PlayerView, 'lives' | 'out'>; size?: number; narrow?: boolean }) {
   if (p.out) return <span className="text-[10px] font-semibold text-[#7C7461] leading-none">raus</span>
-  if (p.lives === 0) return <span className="text-[10px] font-bold text-[#1D6FA5] leading-none whitespace-nowrap">🌊 schwimmt</span>
+  if (p.lives === 0) {
+    return <span className={`whitespace-nowrap font-bold leading-none text-[#1D6FA5] ${narrow ? 'text-[9px] tracking-tight' : 'text-[10px]'}`}>{narrow ? '' : '🌊 '}schwimmt</span>
+  }
   return (
-    <span className="flex gap-[3px]" role="img" aria-label={`${p.lives} Leben`}>
+    <span className="flex gap-[2px]" role="img" aria-label={`${p.lives} Leben`}>
       {Array.from({ length: START_LIVES }, (_, i) => (
-        <span
-          key={i}
-          className="rounded-full"
-          style={{ width: size, height: size, background: i < p.lives ? '#C8443B' : 'transparent', boxShadow: `inset 0 0 0 1.5px ${i < p.lives ? '#8E2A22' : '#CDBE9C'}` }}
-        />
+        <svg key={i} width={size} height={size} viewBox="0 0 24 24" className="shrink-0" aria-hidden="true">
+          <path
+            d="M12 21.500C5 16 2 12.500 2 8.200 2 5 4.300 2.800 7.100 2.800c2.100 0 3.900 1.200 4.900 3.100 1-1.900 2.800-3.100 4.900-3.100C19.700 2.800 22 5 22 8.200c0 4.300-3 7.800-10 13.300z"
+            fill={i < p.lives ? '#DB2136' : '#F1E7D2'}
+            stroke={i < p.lives ? '#8E0F1B' : '#B9A77E'}
+            strokeWidth="2"
+          />
+        </svg>
       ))}
     </span>
   )
@@ -285,7 +291,7 @@ export default function GoTable({
                 {name}
               </span>
               <span className="flex items-center gap-1">
-                <Lives p={p} size={n >= 7 ? 7 : 8} />
+                <Lives p={p} size={n >= 7 ? 10 : 12} narrow={layout.plateW < 80} />
                 {bots.has(p.id) && p.lives > 0 && (layout.plateW < 80
                   ? <span className="text-[10px] leading-none" role="img" aria-label="Bot">🤖</span>
                   : <span className="rounded bg-[#5B3F99] px-1 text-[8px] font-bold leading-[11px] text-white">Bot</span>)}
