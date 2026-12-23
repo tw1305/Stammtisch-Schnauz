@@ -7,6 +7,8 @@
 /** Scene shown while a round is played (Season 4: snowy clearing at Christmas).
  *  The autumn picture from before is still in public/table-season4.webp; its stumps sit about 1 % lower. */
 export const ACTIVE_BG = '/table-season4-winter.webp'
+/** Snow falls in this scene; to be switched off together with the winter picture. */
+export const SNOWING = true
 
 // Exact seat centers (% of the image) measured off the 10 tree-stump tops in
 // table-season4-winter.webp (1024×1536, native 2:3). Ordered clockwise starting at the

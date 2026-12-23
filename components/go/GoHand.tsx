@@ -1,16 +1,14 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
 import { cardName, scoreHand, scoreLabel, type Card } from '@/lib/go/cards'
 import { toMove, whyNot, type ActionType, type GoAction } from '@/lib/go/engine'
-import { TURN_MS } from '@/lib/go/rules'
-import { MY_AVATAR } from '@/lib/go/table-layout'
 import { ERROR_TEXT } from '@/lib/go/text'
 import type { RoundView } from '@/lib/go/view'
 import { Lives } from './GoTable'
+import { headline } from './headline'
 import { MOVE_COLOR, isThrown, type Move } from './moves'
 import PlayingCard, { CARD_RADIUS, CARD_RATIO } from './PlayingCard'
-import { clockColor, useSeconds } from './useSeconds'
+import StatusBar, { STATUS_H } from './StatusBar'
 
 export type Pick = { hand: number | null; mid: number | null; move: 'swapAll' | 'shove' | 'knock' | 'stay' | null; hint: string | null }
 export const NO_PICK: Pick = { hand: null, mid: null, move: null, hint: null }
@@ -34,74 +32,7 @@ const CARD_H = `calc(${CARD_W} * ${CARD_RATIO})`
 const CARD_BOX: React.CSSProperties = { width: CARD_W, height: CARD_H, borderRadius: CARD_RADIUS }
 const BUTTON_H = 'clamp(42px, 6.6dvh, 58px)'
 /** Same height in every phase, so the table above never jumps. */
-export const HAND_HEIGHT = `calc(${CARD_H} + 2 * ${BUTTON_H} + 114px)`
-
-/** My time left as a big number, right beside my portrait; stands still during a break. */
-function MyClock({ deadline, pausedLeft }: { deadline: number | null; pausedLeft: number | null }) {
-  const running = useSeconds(deadline)
-  const left = pausedLeft === null ? running : Math.ceil(pausedLeft / 1000)
-  if (left === null) return null
-  return (
-    <span
-      className={`flex h-9 min-w-[52px] items-center justify-center rounded-full px-2 text-xl font-black leading-none tabular-nums text-white shadow ${pausedLeft === null && left <= 10 ? 'go-hurry' : ''}`}
-      style={{ background: clockColor(left) }}
-      role="timer"
-      aria-label={`Noch ${left} Sekunden`}
-    >
-      {left}<span className="ml-0.5 text-xs font-bold">s</span>
-    </span>
-  )
-}
-
-function ClockBar({ deadline }: { deadline: number | null }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const left = useSeconds(deadline)
-  useEffect(() => {
-    if (!deadline) return
-    const anim = ref.current?.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: TURN_MS, fill: 'forwards' })
-    if (anim) anim.currentTime = Math.max(0, TURN_MS - (deadline - Date.now()))
-    return () => anim?.cancel()
-  }, [deadline])
-  return (
-    <div className={`mt-1.5 h-2 overflow-hidden rounded-full ${deadline ? 'bg-[#DCCFAE]' : ''}`} aria-hidden="true">
-      {deadline && <div ref={ref} className="h-full origin-left rounded-full transition-colors duration-500" style={{ background: clockColor(left ?? 30) }} />}
-    </div>
-  )
-}
-
-/** Line above the cards: whose turn, what my cards are worth, my lives, my time. */
-function StatusRow({ text, mine, value, lives, deadline, pausedLeft, pauseButton }: {
-  text: string
-  /** It's my move: the clock is mine. */
-  mine: boolean
-  value: string | null
-  lives?: React.ReactNode
-  deadline: number | null
-  pausedLeft: number | null
-  pauseButton: React.ReactNode
-}) {
-  return (
-    <>
-      {/* My portrait belongs to the table (GoTable) and hangs into the gap in the middle. */}
-      <div className="flex items-center" style={{ height: MY_AVATAR + 8, gap: MY_AVATAR + 32 }}>
-        <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
-          <p className={`text-center font-extrabold leading-tight ${mine ? 'text-lg text-[#1E7A35]' : 'line-clamp-2 text-[15px] text-[#5F5746]'}`} role="status">{text}</p>
-          {lives}
-        </div>
-        <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5">
-          {mine && <MyClock deadline={deadline} pausedLeft={pausedLeft} />}
-          {pauseButton}
-          {value && (
-            <p className="whitespace-nowrap text-center text-[11px] leading-none text-[#5F5746]">
-              Wert<span className={`mt-0.5 block font-extrabold leading-none text-[#23201A] ${/^\d/.test(value) ? 'text-xl' : 'text-sm'}`}>{value}</span>
-            </p>
-          )}
-        </div>
-      </div>
-      <ClockBar deadline={deadline} />
-    </>
-  )
-}
+export const HAND_HEIGHT = `calc(${CARD_H} + 2 * ${BUTTON_H} + ${STATUS_H + 52}px)`
 
 /** The move the current selection stands for, and the hand it leads to. */
 function chosen(view: RoundView, pick: Pick): { action: GoAction & { type: Move }; label: string; hand: Card[] } | null {
@@ -122,11 +53,13 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, pausedLeft,
   const paused = pausedLeft !== null
   const me = view.players.find(p => p.id === view.me)
   const mover = toMove(view)
+  const bar = { action: headline(view, nameOf), paused, pausedLeft, pauseButton }
   if (!me) {
     return (
-      <div className="px-4 pt-8 text-center">
-        <p className="font-[family-name:var(--font-display)] text-xl font-bold text-[#23201A]">Du schaust zu 👀</p>
-        <p className="mt-1 text-sm text-[#7C7461]">{mover ? `${nameOf(mover)} ist dran.` : 'Gleich geht es weiter.'} Dazusetzen kannst du dich nach der Runde.</p>
+      <div className="px-3 pt-1.5 text-center">
+        <StatusBar {...bar} prompt={null} value={null} deadline={null} />
+        <p className="mt-6 font-[family-name:var(--font-display)] text-xl font-bold text-[#23201A]">Du schaust zu 👀</p>
+        <p className="mt-1 text-sm text-[#7C7461]">Dazusetzen kannst du dich nach der Runde.</p>
       </div>
     )
   }
@@ -134,12 +67,10 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, pausedLeft,
 
   if (me.out) {
     return (
-      <div className="px-4 pb-4 text-center" style={{ paddingTop: MY_AVATAR + 4 }}>
-        <p className="font-[family-name:var(--font-display)] text-xl font-bold text-[#23201A]">Du bist raus 🪦</p>
-        <p className="text-sm text-[#7C7461] mt-1">
-          {mover ? `${nameOf(mover)} ist dran.` : 'Schau den anderen zu, bis die Runde fertig ist.'}
-        </p>
-        {pauseButton && <div className="mt-2 flex justify-center">{pauseButton}</div>}
+      <div className="px-3 pt-1.5 pb-4 text-center">
+        <StatusBar {...bar} prompt={null} value={null} deadline={null} />
+        <p className="mt-6 font-[family-name:var(--font-display)] text-xl font-bold text-[#23201A]">Du bist raus 🪦</p>
+        <p className="text-sm text-[#7C7461] mt-1">Schau den anderen zu, bis die Runde fertig ist.</p>
         {onSkip && (
           <button onClick={onSkip} className="mt-3 rounded-xl border border-[#E4D9BF] bg-[#FFFDF7] px-4 py-2.5 text-sm font-semibold text-[#23201A]">
             ⏩ Schnell zu Ende spielen
@@ -153,8 +84,8 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, pausedLeft,
   if (view.phase === 'dealer' && myMove) {
     const seen = view.packets!.seen
     return (
-      <div className="px-3 pt-0.5 pb-3">
-        <StatusRow text={paused ? 'Pause' : seen ? 'Behalten?' : 'Du gibst!'} mine value={seen && scoreLabel(scoreHand(seen))} deadline={view.deadline} pausedLeft={pausedLeft} pauseButton={pauseButton} />
+      <div className="px-3 pt-1.5 pb-3">
+        <StatusBar {...bar} action={null} prompt={seen ? 'Behalten oder hinlegen?' : 'Du gibst!'} value={seen && scoreLabel(scoreHand(seen))} lives={<Lives p={me} size={9} />} deadline={view.deadline} />
         {seen ? (
           <>
             <div className="mt-2 flex justify-center gap-2">
@@ -193,12 +124,7 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, pausedLeft,
   const choice = canPlay ? chosen(view, pick) : null
   // Feuer or Schnauz: my cards have just been thrown into the middle.
   const thrown = isThrown(view.result) && view.result!.by.includes(me.id)
-  const status =
-    paused ? 'Pause'
-    : view.phase === 'dealer' ? `${nameOf(view.dealer)} gibt.`
-      : !mover ? (isThrown(view.result) ? '' : 'Aufgedeckt!')
-        : !myMove ? `${nameOf(mover)} ist dran.`
-          : view.knockedBy ? 'Letzter Zug!' : 'Du bist dran!'
+  const prompt = !myMove || view.phase !== 'turn' ? null : view.knockedBy ? 'Letzter Zug!' : 'Du bist dran!'
 
   const chip = (move: NonNullable<Pick['move']>, label: string) => {
     const error = canPlay ? whyNot(view, me, move as ActionType) : null
@@ -226,18 +152,16 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, pausedLeft,
   }
 
   return (
-    <div className="px-3 pt-0.5 pb-3">
-      <StatusRow
-        text={status}
-        mine={myMove && view.phase === 'turn'}
+    <div className="px-3 pt-1.5 pb-3">
+      <StatusBar
+        {...bar}
+        prompt={prompt}
         value={view.score && !thrown ? scoreLabel(view.score) : null}
-        lives={<Lives p={me} size={12} />}
+        lives={<Lives p={me} size={9} />}
         deadline={myMove ? view.deadline : null}
-        pausedLeft={pausedLeft}
-        pauseButton={pauseButton}
       />
 
-      <div className="mt-2 flex justify-center">
+      <div className="mt-3 flex justify-center">
         <div className="flex gap-2" data-go="hand" style={{ minHeight: CARD_H, minWidth: `calc(${CARD_W} * 3 + 16px)` }}>
           {view.hand.map((c, i) => {
             const on = pick.hand === i
@@ -253,11 +177,11 @@ export default function GoHand({ view, nameOf, pick, setPick, onAct, pausedLeft,
                 style={{
                   ...CARD_BOX,
                   visibility: thrown ? 'hidden' : undefined,
-                  transform: on ? 'translateY(-8px)' : undefined,
-                  boxShadow: on ? '0 0 0 4px #F0B400, 0 8px 14px rgba(0,0,0,0.35)' : '0 2px 6px rgba(0,0,0,0.35)',
+                  transform: on ? 'translateY(-5px)' : undefined,
+                  boxShadow: on ? '0 0 0 4px #F0B400, 0 8px 14px rgba(0,0,0,0.35)' : undefined,
                 }}
               >
-                <span key={c} className="relative block w-full h-full go-card-in"><PlayingCard card={c} /></span>
+                <span key={c} data-card className="relative block w-full h-full" style={{ borderRadius: CARD_RADIUS, boxShadow: '0 2px 6px rgba(0,0,0,0.35)' }}><PlayingCard card={c} /></span>
               </button>
             )
           })}

@@ -1,6 +1,6 @@
 /**
  * Where everything lies on the Schnauz Go table: everybody sits around the table on the
- * stumps of the scene, me at the front, right above my cards. The three open cards are as
+ * stumps of the scene, me at the front. The three open cards are as
  * large as the players around them allow. All numbers in px of the table box.
  */
 import { ACTIVE_SEATS } from '../table-scene.ts'
@@ -22,8 +22,6 @@ const AVATAR: Record<number, number> = { 2: 72, 3: 62, 4: 60, 5: 54, 6: 50, 7: 4
 const PLATE_H = 34
 const FRONT = ACTIVE_SEATS[5].top / 100
 const REAR = ACTIVE_SEATS[0].top / 100
-/** My portrait on a phone, where it hangs over the edge into the line above my cards. */
-export const MY_AVATAR = 50
 
 export type SeatSpot = { x: number; y: number }
 export type GoLayout = {
@@ -35,8 +33,6 @@ export type GoLayout = {
   plateW: number
   /** How far the name plates reach over the portraits. */
   overlap: number
-  /** Height of the announcement at the top. */
-  bannerH: number
   middle: { x: number; y: number; cardW: number }
 }
 
@@ -45,26 +41,26 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 /** `n`: players including me. `ratio`: card height / width. */
 export function layoutGo(W: number, H: number, n: number, ratio: number): GoLayout {
   const count = clamp(n, 2, 8)
-  const low = H < 300
-  const bannerH = low ? 46 : 62
+  const low = H < 280
   const overlap = low ? 18 : 8
   const scale = clamp(Math.min(W / 374, H / 340), 0.72, 1.5)
   const avatar = Math.round(Math.min(AVATAR[count] * scale, low ? 42 : 120))
   const plateW = Math.round((count >= 7 ? 56 : count >= 3 ? 62 : 76) * clamp(scale, 0.95, 1.3))
   const half = Math.max(avatar, plateW) / 2
   const tokenBelow = avatar / 2 + PLATE_H - overlap
-  const highest = bannerH + (low ? 6 : 12) + avatar / 2
+  // Room above for the sign with a player's last move, below for the clock around my portrait.
+  const highest = (low ? 12 : 20) + avatar / 2
+  const myAvatar = Math.round(Math.min(avatar, 58 * scale))
+  const lowest = H - myAvatar / 2 - (low ? 10 : 14)
 
-  // The scene: all stumps visible in width, my stump at the lower edge (on it, if there is room).
-  const w = Math.max(W / 0.95, H / 1.5)
+  // The scene as large as needed for the ring of stumps to fill the height, without losing those at the sides.
+  const w = Math.max(H / 1.5, clamp((lowest - highest) / (FRONT - REAR) / 1.5, W / 0.95, W * 1.16))
   const h = w * 1.5
-  const spare = H - highest - (FRONT - REAR) * h
-  const imgTop = clamp(H + 6 - clamp(spare, 0, MY_AVATAR * scale * 0.5 + 22) - FRONT * h, H - h, 0)
+  const spare = lowest - highest - (FRONT - REAR) * h
+  const imgTop = clamp(spare > 0 ? highest + spare / 2 - REAR * h : lowest - FRONT * h, H - h, 0)
   const stump = (i: number) => ({ x: (W - w) / 2 + (ACTIVE_SEATS[i].left / 100) * w, y: imgTop + (ACTIVE_SEATS[i].top / 100) * h })
 
-  const me = { x: W / 2, y: Math.min(H + 6, stump(5).y) }
-  const onStump = me.y < H - MY_AVATAR / 2
-  const myAvatar = onStump ? Math.round(MY_AVATAR * Math.min(scale, 1.4)) : MY_AVATAR
+  const me = { x: W / 2, y: Math.min(lowest, stump(5).y) }
   const below = me.y - myAvatar / 2 - 14
 
   const ids = SEATS[count].slice(1)
@@ -93,7 +89,7 @@ export function layoutGo(W: number, H: number, n: number, ratio: number): GoLayo
   const sides = seats.filter((_, k) => !BACK.includes(ids[k]))
   const room = sides.length > 0 ? W - 2 * (2 * half + 3) - 11 : W - 24
   const target = Math.min(w * 0.23, room / 3.16)
-  const above = () => Math.max(bannerH + 14, ...back.map(s => s.y + tokenBelow + 5))
+  const above = () => Math.max(12, ...back.map(s => s.y + tokenBelow + 5))
   const missing = Math.max(0, target * ratio - (below - above()))
   for (const s of back) s.y = Math.max(highest, s.y - missing)
   const cardW = Math.min(target, (below - above()) / ratio)
@@ -112,7 +108,7 @@ export function layoutGo(W: number, H: number, n: number, ratio: number): GoLayo
   return {
     img: { left: (W - w) / 2, top: imgTop, w, h },
     seats: [me, ...seats],
-    avatar, myAvatar, plateW, overlap, bannerH,
+    avatar, myAvatar, plateW, overlap,
     middle: { x: W / 2, y, cardW },
   }
 }

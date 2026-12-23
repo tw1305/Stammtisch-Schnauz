@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import PlayerAvatar from '@/components/ui/PlayerAvatar'
 import { PlayerEffect, type GameEffect } from '@/components/ui/GameEffects'
 import { FinalDuel, NoobSign, RainCloud, type NoobSignState } from '@/components/ui/RoundEffects'
-import { ACTIVE_BG } from '@/lib/table-scene'
+import Snowfall from '@/components/ui/Snowfall'
+import { ACTIVE_BG, SNOWING } from '@/lib/table-scene'
 import { layoutGo } from '@/lib/go/table-layout'
 import { AWAY_TURN_MS, START_LIVES, TURN_MS } from '@/lib/go/rules'
 import { cardName } from '@/lib/go/cards'
@@ -12,7 +13,6 @@ import { toMove } from '@/lib/go/engine'
 import { animationsEnabled, reducedMotion } from '@/lib/feedback'
 import type { PlayerView, RoundView } from '@/lib/go/view'
 import type { Player } from '@/types/database'
-import ActionBanner from './ActionBanner'
 import { MOVE_COLOR, MOVE_SHORT, isMove, isThrown, type MoveEvent } from './moves'
 import PlayingCard, { CARD_RADIUS, CARD_RATIO } from './PlayingCard'
 import Showdown from './Showdown'
@@ -163,6 +163,7 @@ export default function GoTable({
             }}
           />
         )}
+        {SNOWING && <Snowfall />}
       </div>
 
       {layout && duel && active.length === 2 && (
@@ -172,7 +173,7 @@ export default function GoTable({
       {/* Open cards */}
       {layout && (
         <div
-          className="absolute -translate-x-1/2 -translate-y-1/2 flex z-10 transition-opacity duration-500"
+          className="absolute -translate-x-1/2 -translate-y-1/2 flex z-[25] transition-opacity duration-500"
           style={{ left: layout.middle.x, top: layout.middle.y, gap: cardW * 0.08, opacity: thrown ? 0.45 : 1 }}
         >
           {[0, 1, 2].map(i => {
@@ -192,10 +193,10 @@ export default function GoTable({
                   transform: picked ? 'translateY(-10%) scale(1.08)' : undefined,
                   boxShadow: picked
                     ? '0 0 0 4px #FFD24A, 0 8px 16px rgba(0,0,0,0.5)'
-                    : card ? '0 3px 7px rgba(0,0,0,0.45)' : 'inset 0 0 0 1.5px rgba(255,244,214,0.35)',
+                    : card ? undefined : 'inset 0 0 0 1.5px rgba(255,244,214,0.35)',
                 }}
               >
-                {card && <span key={card} className="relative block w-full h-full go-card-in"><PlayingCard card={card} /></span>}
+                {card && <span key={card} data-card className="relative block w-full h-full" style={{ borderRadius: CARD_RADIUS, boxShadow: '0 3px 7px rgba(0,0,0,0.45)' }}><PlayingCard card={card} /></span>}
               </button>
             )
           })}
@@ -220,8 +221,6 @@ export default function GoTable({
           </span>
         </div>
       )}
-
-      {layout && <ActionBanner view={view} players={players} nameOf={nameOf} height={layout.bannerH} />}
 
       {/* Players */}
       {layout && view.players.map((p, i) => {

@@ -1,31 +1,27 @@
 'use client'
 
-import PlayingCard, { CARD_RATIO } from './PlayingCard'
-import { FLIGHT_MS, type Flight } from './useCardFlights'
+import PlayingCard, { CARD_RADIUS, CARD_RATIO } from './PlayingCard'
+import { FLIGHT_MS, GLIDE, type Flight } from './useCardFlights'
 
+/** Moves to the other player and fades out there, so its end isn't noticed. */
 function FlyingCard({ f }: { f: Flight }) {
   const start = (el: HTMLDivElement | null) => {
     if (!el || el.dataset.started) return
     el.dataset.started = '1'
-    const dx = f.to.x - f.from.x
-    const dy = f.to.y - f.from.y
-    const s = f.to.w / f.from.w
+    const timing = { duration: FLIGHT_MS, delay: f.delay, fill: 'both' as const }
     el.animate(
       [
-        { transform: 'translate(-50%, -50%)', opacity: 1 },
-        { transform: `translate(calc(-50% + ${dx * 0.55}px), calc(-50% + ${dy * 0.55 - 18}px)) scale(${((1 + s) / 2) * 1.12}) rotate(${dx > 0 ? 7 : -7}deg)`, opacity: 1, offset: 0.55 },
-        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(${s})`, opacity: 1 },
+        { transform: 'translate(-50%, -50%)' },
+        { transform: `translate(calc(-50% + ${f.to.x - f.from.x}px), calc(-50% + ${f.to.y - f.from.y}px)) scale(${f.to.w / f.from.w}) rotate(${f.to.x > f.from.x ? 8 : -8}deg)` },
       ],
-      { duration: FLIGHT_MS, delay: f.delay, easing: 'cubic-bezier(0.35, 0.7, 0.3, 1)', fill: 'both' }
+      { ...timing, easing: GLIDE }
     )
+    el.animate([{ opacity: 1 }, { opacity: 1, offset: 0.68 }, { opacity: 0, offset: 0.92 }, { opacity: 0 }], timing)
+    el.firstElementChild!.animate([{ scale: '1' }, { scale: '1.12' }, { scale: '1' }], { duration: FLIGHT_MS, delay: f.delay, easing: 'ease-in-out' })
   }
   return (
-    <div
-      ref={start}
-      className="absolute drop-shadow-lg"
-      style={{ left: f.from.x, top: f.from.y, width: f.from.w, height: f.from.w * CARD_RATIO, transform: 'translate(-50%, -50%)', opacity: 0 }}
-    >
-      <PlayingCard card={f.card} />
+    <div ref={start} className="absolute will-change-transform" style={{ left: f.from.x, top: f.from.y, width: f.from.w, height: f.from.w * CARD_RATIO, transform: 'translate(-50%, -50%)' }}>
+      <div className="h-full w-full" style={{ borderRadius: CARD_RADIUS, boxShadow: '0 5px 12px rgba(0,0,0,0.45)' }}><PlayingCard card={f.card} /></div>
     </div>
   )
 }

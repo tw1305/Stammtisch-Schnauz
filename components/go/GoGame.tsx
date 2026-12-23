@@ -145,7 +145,7 @@ export default function GoGame({
   const pauseButton = onPause && view.phase !== 'finished' ? <PauseButton paused={!!paused} onPause={onPause} /> : null
   const resultKey = view.result ? `${view.id}:${view.handNo}` : null
   const bigMoment = (view.result?.out.length ?? 0) > 0
-  const revealMs = isThrown(view.result) ? THROW_MS + 2100 : bigMoment ? 2800 : 2200
+  const revealMs = isThrown(view.result) ? THROW_MS + 2400 : bigMoment ? 2800 : 2200
   useEffect(() => {
     if (!resultKey) return
     const t = setTimeout(() => setRevealed(resultKey), animationsEnabled() ? revealMs : 700)

@@ -3,11 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { formatBalance, getBalanceColor } from '@/lib/game-logic'
 import PlayerAvatar from './PlayerAvatar'
+import Snowfall from './Snowfall'
 import { PlayerEffect, SyringeFlight, type GameEffect } from './GameEffects'
 import { NoobSign, Bandage, RainCloud, FinalDuel, type NoobSignState } from './RoundEffects'
 import { animationsEnabled, reducedMotion, feedbackRoundStart } from '@/lib/feedback'
 import {
-  ACTIVE_BG, ACTIVE_BOUNDS, ACTIVE_SEATS, ACTIVE_TABLE, REF_WIDTH,
+  ACTIVE_BG, ACTIVE_BOUNDS, ACTIVE_SEATS, ACTIVE_TABLE, REF_WIDTH, SNOWING,
   activeScaleFor, activeSizingFor, layoutActive,
 } from '@/lib/table-scene'
 import type { SessionPlayer, RoundPlayer } from '@/types/database'
@@ -283,6 +284,7 @@ export default function GameTable({
               />
             </div>
           )}
+          {SNOWING && <Snowfall />}
         </div>
       ) : (
         <div

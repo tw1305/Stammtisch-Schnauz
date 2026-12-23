@@ -1,4 +1,6 @@
+import type { Card } from '@/lib/go/cards'
 import type { GoEvent } from '@/lib/go/engine'
+import type { RoundView } from '@/lib/go/view'
 
 /** One colour per move: on the buttons, in the announcement and at the player's seat. */
 export const MOVE_COLOR = {
@@ -20,3 +22,10 @@ export const isMove = (e: GoEvent): e is MoveEvent => e.type in MOVE_COLOR
 
 /** Feuer and Schnauz are thrown into the middle instead of being picked up. */
 export const isThrown = (r: { reason: string } | null | undefined) => r?.reason === 'feuer' || r?.reason === 'schnauz'
+
+/** The cards with which this player's last swap completed Feuer or Schnauz (none if it was dealt). */
+export function takenCards(view: Pick<RoundView, 'log'>, playerId: string): Card[] {
+  const last = view.log.findLast(e => e.type === 'swapOne' || e.type === 'swapAll')
+  if (!last || last.player !== playerId) return []
+  return last.type === 'swapOne' ? [last.took] : last.took
+}
