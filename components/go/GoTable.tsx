@@ -14,6 +14,7 @@ import { animationsEnabled, reducedMotion } from '@/lib/feedback'
 import type { PlayerView, RoundView } from '@/lib/go/view'
 import type { Player } from '@/types/database'
 import { MOVE_COLOR, MOVE_SHORT, isMove, isThrown, type MoveEvent } from './moves'
+import CardFan from './CardFan'
 import PlayingCard, { CARD_RADIUS, CARD_RATIO } from './PlayingCard'
 import Showdown from './Showdown'
 
@@ -73,7 +74,7 @@ function ClockRing({ deadline, total, size }: { deadline: number; total: number;
 
 /** Hearts: red ones are left, empty ones are lost. `narrow`: for the small name plates. */
 export function Lives({ p, size = 11, narrow = false }: { p: Pick<PlayerView, 'lives' | 'out'>; size?: number; narrow?: boolean }) {
-  if (p.out) return <span className="text-[10px] font-semibold text-[#7C7461] leading-none">raus</span>
+  if (p.out) return <span className="text-[10px] font-bold text-[#A3192B] leading-none whitespace-nowrap">🪦 raus</span>
   if (p.lives === 0) {
     return <span className={`whitespace-nowrap font-bold leading-none text-[#1D6FA5] ${narrow ? 'text-[9px] tracking-tight' : 'text-[10px]'}`}>{narrow ? '' : '🌊 '}schwimmt</span>
   }
@@ -240,6 +241,8 @@ export default function GoTable({
         const edge = pos.x > box.w * 0.7 ? 'right' : pos.x < box.w * 0.3 ? 'left' : 'center'
         const avatar = sizeOf(p.id)
         const lost = lifeLost?.ids.includes(p.id)
+        // Whoever has just thrown Feuer or Schnauz into the middle has none left.
+        const holds = p.id !== view.me && !p.out && p.cards > 0 && !(thrown && view.result!.by.includes(p.id))
         return (
           <div
             key={p.id}
@@ -247,8 +250,17 @@ export default function GoTable({
             style={{ left: pos.x, top: pos.y - avatar / 2, translate: '-50% 0', zIndex: fx.length || reactions?.[p.id] ? 40 : acted || isMover ? 20 : 12 }}
           >
             <div className="relative shrink-0 rounded-full" data-go={`seat-${p.id}`} style={acted ? { boxShadow: `0 0 0 4px ${MOVE_COLOR[move.type]}, 0 0 0 6px #fff, 0 0 22px 8px ${MOVE_COLOR[move.type]}` } : undefined}>
+              {holds && <CardFan size={avatar} angle={edge === 'left' ? 38 : edge === 'right' ? -38 : 58} />}
               {isMover && view.deadline && <ClockRing key={view.deadline} deadline={view.deadline} total={p.away ? AWAY_TURN_MS : TURN_MS} size={avatar} />}
-              <PlayerAvatar name={name} avatarUrl={player?.avatar_url} size={avatar} eliminated={p.out} birthday={player?.birthday} winStreak={winStreaks?.get(p.id) ?? 0} />
+              {/* Out: still easy to recognise, but without colour and with a clear stamp. */}
+              <div style={{ filter: p.out ? 'grayscale(1) brightness(0.95)' : undefined, transition: 'filter 0.7s' }}>
+                <PlayerAvatar name={name} avatarUrl={player?.avatar_url} size={avatar} birthday={p.out ? null : player?.birthday} winStreak={p.out ? 0 : (winStreaks?.get(p.id) ?? 0)} />
+              </div>
+              {p.out && (
+                <span className="absolute left-1/2 z-10 -translate-x-1/2 -rotate-6 rounded-md border-[1.5px] border-white bg-[#C2182B] font-black uppercase leading-none tracking-wide text-white shadow-lg" style={{ bottom: p.id === view.me ? 0 : layout.overlap - 1, fontSize: Math.max(10, avatar * 0.19), padding: '0.2em 0.4em' }}>
+                  Raus
+                </span>
+              )}
               {noobSigns?.has(p.id) && <NoobSign size={avatar} state={noobSigns.get(p.id)!} />}
               {rainClouds?.has(p.id) && <RainCloud size={avatar} raised={noobSigns?.has(p.id)} />}
               {view.dealer === p.id && <Tag title="Geber" style={{ left: -5, top: -4, background: '#2E6B3A' }}>G</Tag>}
@@ -283,11 +295,11 @@ export default function GoTable({
             </div>
             {p.id !== view.me && <div
               className={`relative z-10 ${layout.plateW < 80 ? 'px-1' : 'px-1.5'} py-[3px] rounded-lg border shadow-sm flex flex-col items-center gap-[3px] ${
-                p.out ? 'bg-[#F0E8D6] border-[#E4D9BF] opacity-70' : isMover ? 'bg-[#FFF6D6] border-[#D9A72E]' : 'bg-[#FFFDF7] border-[#E4D9BF]'
+                p.out ? 'bg-[#D9D3C5] border-[#A79F8C]' : isMover ? 'bg-[#FFF6D6] border-[#D9A72E]' : 'bg-[#FFFDF7] border-[#E4D9BF]'
               }`}
               style={{ maxWidth: layout.plateW, marginTop: -layout.overlap }}
             >
-              <span className={`text-[11px] font-semibold leading-none truncate max-w-full ${p.out ? 'line-through text-[#7C7461]' : 'text-[#23201A]'}`}>
+              <span className={`text-[11px] font-semibold leading-none truncate max-w-full ${p.out ? 'text-[#4F493C]' : 'text-[#23201A]'}`}>
                 {name}
               </span>
               <span className="flex items-center gap-1">
