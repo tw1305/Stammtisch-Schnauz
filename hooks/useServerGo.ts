@@ -6,12 +6,17 @@ import {
   GO_EVENT, TEST_HEADER, TOKEN_HEADER, goTopic, type ChatMessage, type CommandInput, type GoSignal, type LoginResponse,
   type ServerError, type TableResponse, type TableView,
 } from '@/lib/go/api'
+import { toMove } from '@/lib/go/engine'
 import { isTestMode } from '@/lib/supabase/client'
 
 const TOKEN_KEY = 'schnauz_go_token'
-/** Looks at the table without being told: rarely while signals arrive, often without them. */
-const LIVE_POLL_MS = 20_000
+/** Looks at the table without being told: always while there is no signal channel ... */
 const POLL_MS = 3_000
+/**
+ * ... and with one, too, in case a signal gets lost (short dead spot, phone just unlocked). While I'm waiting
+ * for the others this has to be quick: a missed signal means grey buttons although it's already my turn.
+ */
+const waitMs = (t: TableView | null, me: string | null) => (!t?.running ? 15_000 : t.round && toMove(t.round) === me ? 8_000 : POLL_MS)
 /** Shortest time between two looks because of signals. */
 const SIGNAL_GAP_MS = 200
 /** ... and while the server can't run the game at all. */
@@ -138,7 +143,7 @@ export function useServerGo() {
       if (first || added.length > 0) setMessages(list => (first ? added : [...list, ...added].slice(-200)))
     }
     if (r.error === 'notConfigured' || r.error === 'notLive') return schedule(BLOCKED_MS)
-    const longest = live.current ? LIVE_POLL_MS : POLL_MS
+    const longest = live.current ? waitMs(r.table, r.me) : POLL_MS
     // Usually one device reports a move that is due; the others then hear of it by signal.
     const due = r.table?.dueAt ? r.table.dueAt - r.now + 80 + (live.current ? Math.random() * 400 : 0) : longest
     schedule(Math.min(longest, Math.max(300, due)))
@@ -269,5 +274,5 @@ export function useServerGo() {
     void refresh()
   }, [refresh])
 
-  return { table, me, loaded, online, blocked, sending, messages, cut, setCut, send, say, login, logout }
+  return { table, me, loaded, online, blocked, sending, messages, cut, setCut, send, say, refresh, login, logout }
 }

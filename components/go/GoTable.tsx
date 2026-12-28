@@ -4,9 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import PlayerAvatar from '@/components/ui/PlayerAvatar'
 import { PlayerEffect, type GameEffect } from '@/components/ui/GameEffects'
 import { FinalDuel, NoobSign, RainCloud, type NoobSignState } from '@/components/ui/RoundEffects'
-import Snowfall from '@/components/ui/Snowfall'
-import { ACTIVE_BG, SNOWING } from '@/lib/table-scene'
-import { layoutGo } from '@/lib/go/table-layout'
+import { MY_AVATAR, layoutGo } from '@/lib/go/table-layout'
 import { AWAY_TURN_MS, START_LIVES, TURN_MS } from '@/lib/go/rules'
 import { cardName } from '@/lib/go/cards'
 import { toMove } from '@/lib/go/engine'
@@ -25,8 +23,6 @@ type Props = {
   players: Map<string, Player>
   bots: Set<string>
   selectedMid: number | null
-  /** Middle cards may be tapped. */
-  canPick: boolean
   onPickMid: (i: number) => void
   nameOf: (id: string) => string
   /** Big word across the table for a moment, e.g. when somebody knocks. */
@@ -108,7 +104,7 @@ function Tag({ children, title, style }: { children: React.ReactNode; title: str
 }
 
 export default function GoTable({
-  view, players, bots, selectedMid, canPick, onPickMid, nameOf, stamp, lifeLost, effects, duel, reactions, winStreaks, noobSigns, rainClouds,
+  view, players, bots, selectedMid, onPickMid, nameOf, stamp, lifeLost, effects, duel, reactions, winStreaks, noobSigns, rainClouds,
 }: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -138,7 +134,7 @@ export default function GoTable({
   const n = view.players.length
   const mine = Math.max(0, view.players.findIndex(p => p.id === view.me))
   const layout = box.w > 0 ? layoutGo(box.w, box.h, n, CARD_RATIO) : null
-  const sizeOf = (id: string) => ((id === view.me ? layout?.myAvatar : layout?.avatar) ?? 0)
+  const sizeOf = (id: string) => (id === view.me ? MY_AVATAR : (layout?.avatar ?? 0))
   const mover = toMove(view)
   // Everybody sees themselves at the front, the others follow clockwise around the table.
   const px = (i: number) => layout!.seats[(i - mine + n) % n]
@@ -153,26 +149,6 @@ export default function GoTable({
 
   return (
     <div ref={boxRef} className="relative w-full h-full">
-      <div className="absolute inset-0 rounded-3xl overflow-hidden border border-[#E4D9BF] shadow-sm bg-[#5E7A3A]">
-        {/* Blurred copy fills any space the scene doesn't cover */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={ACTIVE_BG} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover scale-125" style={{ filter: 'blur(18px) saturate(1.1)' }} />
-        {layout && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={ACTIVE_BG}
-            alt=""
-            className="absolute max-w-none"
-            style={{
-              left: layout.img.left, top: layout.img.top, width: layout.img.w, height: layout.img.h,
-              WebkitMaskImage: 'linear-gradient(to right, transparent, #000 4%, #000 96%, transparent)',
-              maskImage: 'linear-gradient(to right, transparent, #000 4%, #000 96%, transparent)',
-            }}
-          />
-        )}
-        {SNOWING && <Snowfall />}
-      </div>
-
       {layout && duel && active.length === 2 && (
         <FinalDuel a={px(active[0].i)} b={px(active[1].i)} avatar={layout.avatar} width={box.w} height={box.h} />
       )}
@@ -191,7 +167,7 @@ export default function GoTable({
                 key={i}
                 data-go={`mid-${i}`}
                 onClick={() => onPickMid(i)}
-                disabled={!card || !canPick}
+                disabled={!card}
                 aria-pressed={picked}
                 aria-label={card ? `Mitte: ${cardName(card)}` : 'Mitte leer'}
                 className="relative transition-transform duration-150"
@@ -199,11 +175,11 @@ export default function GoTable({
                   width: cardW, height: cardW * CARD_RATIO, borderRadius: CARD_RADIUS,
                   transform: picked ? 'translateY(-10%) scale(1.08)' : undefined,
                   boxShadow: picked
-                    ? '0 0 0 4px #FFD24A, 0 8px 16px rgba(0,0,0,0.5)'
-                    : card ? undefined : 'inset 0 0 0 1.5px rgba(255,244,214,0.35)',
+                    ? '0 0 0 4px #FFC93C, 0 0 22px 6px rgba(255,201,60,0.7)'
+                    : card ? undefined : 'inset 0 0 0 2px rgba(20,8,0,0.35), inset 0 2px 8px rgba(20,8,0,0.3)',
                 }}
               >
-                {card && <span key={card} data-card className="relative block w-full h-full" style={{ borderRadius: CARD_RADIUS, boxShadow: '0 3px 7px rgba(0,0,0,0.45)' }}><PlayingCard card={card} /></span>}
+                {card && <span key={card} data-card className="relative block w-full h-full" style={{ borderRadius: CARD_RADIUS, boxShadow: '0 4px 12px rgba(0,0,0,0.55)' }}><PlayingCard card={card} /></span>}
               </button>
             )
           })}

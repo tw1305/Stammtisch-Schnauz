@@ -89,7 +89,7 @@ export function advance(t: GoTable, ctx: Ctx): GoTable {
 
 /** Closes the table. A finished round stays, in case it still has to be written to the statistics. */
 function close(t: GoTable): GoTable {
-  return edit(t, { round: isRunning(t) ? null : t.state.round, botAt: null, ready: [], paused: null }, { status: 'closed' })
+  return edit(t, { round: isRunning(t) ? null : t.state.round, aborted: isRunning(t) ? t.state.round : null, botAt: null, ready: [], paused: null }, { status: 'closed' })
 }
 
 function start(t: GoTable, playerId: string, roundId: string, ctx: Ctx): Change {

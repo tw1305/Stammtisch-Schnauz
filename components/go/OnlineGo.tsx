@@ -225,7 +225,8 @@ export default function OnlineGo({ players, season, onBack, onBots }: { players:
           players={byId}
           bots={bots}
           roundNo={table.roundNo}
-          onAct={action => void send({ cmd: 'act', roundId: round.id, seq: round.log.at(-1)!.seq, action })}
+          onAct={action => send({ cmd: 'act', roundId: round.id, seq: round.log.at(-1)!.seq, action })}
+          onRefresh={() => void go.refresh()}
           onNext={() => {
             if (!finished) return void send({ cmd: 'ready' })
             setResultFor(finished.id)

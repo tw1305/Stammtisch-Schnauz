@@ -25,6 +25,7 @@ export const PATCH_NOTES: PatchNote[] = [
       { type: 'neu', text: 'Schnauz Go 🌐, der kommende Online-Modus, als Prototyp: Schnauz direkt in der App spielen, vorerst nur im Testmodus und gegen 1 bis 7 Bots. Du findest ihn im Testmodus auf der Seite „Spiel“.' },
       { type: 'neu', text: 'Mit unseren Regeln: drei Leben und Schwimmen, der Geber wählt aus zwei Kartenstapeln, einmal schieben pro Blatt, Klopfen ab dem zweiten Umlauf, Schnauz, Feuer und die kleine Straße. Raus ist raus: Wiederbeleben gibt es online nicht.' },
       { type: 'neu', text: 'Gespielt wird mit unserem echten Schafkopfblatt: alle 32 Karten und die Rückseite sind eingescannt.' },
+      { type: 'neu', text: 'Du sitzt direkt am Tisch: Er füllt fast den ganzen Bildschirm, deine Karten liegen als Fächer vor dir, die Mitspieler sitzen rundherum. Ein Tipp genügt, und dein Zug ist gespielt.' },
       { type: 'neu', text: 'Wer Schnauz oder Feuer hat, wirft seine Karten wie am echten Tisch offen in die Mitte. Man sieht sofort, welche zwei Karten auf der Hand waren und welche aus der Mitte gefehlt hat.' },
       { type: 'neu', text: 'Eine farbige Leiste unter dem Tisch zeigt jeden Zug: wer schiebt, klopft oder tauscht. Jede Aktion hat ihre eigene Farbe. Welche Karten getauscht wurden, muss man sich selbst merken.' },
       { type: 'neu', text: '30 Sekunden pro Zug mit gut sichtbarer Uhr am eigenen Profilbild und nach jedem Blatt eine Übersicht mit allen Karten und Punkten.' },

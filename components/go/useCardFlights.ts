@@ -5,7 +5,7 @@ import { animationsEnabled, reducedMotion } from '@/lib/feedback'
 import type { Card } from '@/lib/go/cards'
 import type { GoEvent } from '@/lib/go/engine'
 
-type Spot = { x: number; y: number; w: number }
+type Spot = { x: number; y: number; w: number; angle?: number }
 /** A card on its way to another player, where it disappears into the hand. */
 export type Flight = { id: number; card: Card | null; from: Spot; to: Spot; delay: number }
 
@@ -31,8 +31,10 @@ export function useCardFlights(root: React.RefObject<HTMLElement | null>, me: st
     if (!box || !animationsEnabled() || reducedMotion()) return
     const find = (name: string) => box.querySelector<HTMLElement>(`[data-go="${name}"]`)
     const spot = (name: string): Spot | null => {
-      const r = find(name)?.getBoundingClientRect()
-      return r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width } : null
+      const el = find(name)
+      const r = el?.getBoundingClientRect()
+      // The cards in my hand are tilted: their centre stays, but the width has to be the untilted one.
+      return el && r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2, w: el.offsetWidth, angle: Number(el.dataset.angle ?? 0) } : null
     }
     const cardSize = spot('mid-0')?.w ?? 60
 
@@ -43,10 +45,15 @@ export function useCardFlights(root: React.RefObject<HTMLElement | null>, me: st
       const to = spot(place)
       if (!host || !card || !to || !from) return
       const seat = from.w === 0
+      // Directions inside a tilted place are tilted as well.
+      const a = ((to.angle ?? 0) * Math.PI) / 180
+      const dx = from.x - to.x
+      const dy = from.y - to.y
+      const turn = (seat ? (dx < 0 ? -8 : 8) : (from.angle ?? 0)) - (to.angle ?? 0)
       const timing = { duration: FLIGHT_MS, delay, fill: 'backwards' as const }
       const move = card.animate(
         [
-          { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${seat ? (AT_SEAT * cardSize) / to.w : from.w / to.w}) rotate(${from.x < to.x ? -8 : 8}deg)` },
+          { transform: `translate(${dx * Math.cos(a) + dy * Math.sin(a)}px, ${dy * Math.cos(a) - dx * Math.sin(a)}px) scale(${seat ? (AT_SEAT * cardSize) / to.w : from.w / to.w}) rotate(${turn}deg)` },
           { transform: 'none' },
         ],
         { ...timing, easing: GLIDE }
@@ -91,7 +98,7 @@ export function useCardFlights(root: React.RefObject<HTMLElement | null>, me: st
         else leave(null, from, id, i * 90)
       })
     } else if (e.type === 'decide') {
-      for (let i = 0; i < 3; i++) arrive(`mid-${i}`, e.player === me ? spot('hand') && { ...spot('hand')!, w: cardSize } : seat(e.player), i * 110)
+      for (let i = 0; i < 3; i++) arrive(`mid-${i}`, e.player === me ? spot('hand') && { ...spot('hand')!, w: cardSize, angle: 0 } : seat(e.player), i * 110)
     } else if (e.type === 'newMiddle') {
       for (let i = 0; i < 3; i++) {
         const s = spot(`mid-${i}`)

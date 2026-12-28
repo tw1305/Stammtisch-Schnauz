@@ -13,6 +13,7 @@ import type { Player } from '@/types/database'
 import CardFlights from './CardFlights'
 import GoHand, { HAND_HEIGHT, NO_PICK, type Pick } from './GoHand'
 import GoResultSheet from './GoResultSheet'
+import GoScene from './GoScene'
 import GoTable, { type Stamp } from './GoTable'
 import PauseButton from './PauseButton'
 import { MOVE_COLOR, isThrown } from './moves'
@@ -26,7 +27,10 @@ type Props = {
   players: Map<string, Player>
   bots: Set<string>
   roundNo: number
-  onAct: (a: GoAction) => void
+  /** Online the promise tells what went wrong (null: nothing). */
+  onAct: (a: GoAction) => void | Promise<unknown>
+  /** Something doesn't seem to work: look at the table again right away (online). */
+  onRefresh?: () => void
   onNext: () => void
   onLeave: () => void
   onSkip?: () => void
@@ -48,7 +52,7 @@ type Props = {
 }
 
 export default function GoGame({
-  view, players, bots, roundNo, onAct, onNext, onLeave, onSkip, waitingFor = null, onPause, paused = null, rushed = false, tools, resultOpen, reactions, winStreaks, noobSigns, rainClouds,
+  view, players, bots, roundNo, onAct, onRefresh, onNext, onLeave, onSkip, waitingFor = null, onPause, paused = null, rushed = false, tools, resultOpen, reactions, winStreaks, noobSigns, rainClouds,
 }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const { flights, fly } = useCardFlights(root, view.me)
@@ -65,6 +69,29 @@ export default function GoGame({
   const [picked, setPicked] = useState<{ key: string; pick: Pick }>({ key: '', pick: NO_PICK })
   const pick = picked.key === turnKey ? picked.pick : NO_PICK
   const setPick = (p: Pick) => setPicked({ key: turnKey, pick: p })
+  // One tap plays. Until the answer is there, a second tap must not play again.
+  const [sent, setSent] = useState('')
+  const busy = sent === turnKey
+  function act(a: GoAction) {
+    if (busy) return
+    setSent(turnKey)
+    setPick(NO_PICK)
+    void Promise.resolve(onAct(a)).then(error => { if (error) setSent('') })
+  }
+  /** Says why nothing happens, and makes sure that what I see is up to date. */
+  function blocked(reason: string) {
+    setPick({ ...NO_PICK, hint: reason })
+    onRefresh?.()
+  }
+  /** First tap chooses a card, the second one (hand and middle, in any order) swaps them. */
+  function tap(place: 'hand' | 'mid', i: number) {
+    const mover = toMove(view)
+    if (paused) return blocked('Das Spiel ist angehalten.')
+    if (mover !== view.me || view.phase !== 'turn') return blocked(!mover ? 'Gleich geht es weiter.' : mover === view.me ? 'Wähle zuerst einen Kartenstapel.' : `${nameOf(mover)} ist dran.`)
+    const other = place === 'hand' ? pick.mid : pick.hand
+    if (other !== null) return act({ type: 'swapOne', handIndex: place === 'hand' ? i : other, middleIndex: place === 'hand' ? other : i })
+    setPick({ ...NO_PICK, [place]: pick[place] === i ? null : i })
+  }
 
   function playEffect(kind: EffectKind, playerId: string) {
     if (!animationsEnabled()) return
@@ -168,14 +195,15 @@ export default function GoGame({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 px-2">
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-3xl">
+      <GoScene />
+      <div className="relative flex-1 min-h-0 px-2">
         <GoTable
           view={view}
           players={players}
           bots={bots}
           selectedMid={pick.mid}
-          canPick={myTurn && view.phase === 'turn'}
-          onPickMid={i => setPick({ ...NO_PICK, hand: pick.hand, mid: pick.mid === i ? null : i })}
+          onPickMid={i => tap('mid', i)}
           nameOf={nameOf}
           stamp={stamp}
           lifeLost={lifeLost}
@@ -188,8 +216,9 @@ export default function GoGame({
         />
       </div>
 
-      <div className="shrink-0" style={{ minHeight: HAND_HEIGHT }}>
-        <GoHand view={view} nameOf={nameOf} pick={pick} setPick={setPick} onAct={onAct} onSkip={onSkip} pausedLeft={paused?.left ?? null} pauseButton={pauseButton} />
+      <div className="relative shrink-0" style={{ minHeight: HAND_HEIGHT }}>
+        <GoHand view={view} nameOf={nameOf} pick={pick} onTapHand={i => tap('hand', i)} onAct={act} onBlocked={blocked} busy={busy} onSkip={onSkip} pausedLeft={paused?.left ?? null} pauseButton={pauseButton} />
+      </div>
       </div>
 
       {view.result && revealed === resultKey && !resultOpen && <GoResultSheet view={view} nameOf={nameOf} onNext={onNext} waitingFor={waitingFor} paused={!!paused} pauseButton={pauseButton} />}

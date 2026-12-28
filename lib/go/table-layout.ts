@@ -1,35 +1,34 @@
 /**
- * Where everything lies on the Schnauz Go table: everybody sits around the table on the
- * stumps of the scene, me at the front. The three open cards are as
- * large as the players around them allow. All numbers in px of the table box.
+ * Where everything lies on the Schnauz Go table, seen from my chair: the others sit around the
+ * far side of the table, the three open cards lie large in front of me, my hand is below.
+ * All numbers in px of the part of the table above my hand.
  */
-import { ACTIVE_SEATS } from '../table-scene.ts'
 
-/** Stumps used per number of players (index into ACTIVE_SEATS), me first, then clockwise. */
-const SEATS: Record<number, number[]> = {
-  2: [5, 0],
-  3: [5, 8, 2],
-  4: [5, 8, 0, 2],
-  5: [5, 7, 9, 1, 3],
-  6: [5, 7, 8, 0, 2, 3],
-  7: [5, 6, 8, 9, 1, 2, 4],
-  8: [5, 6, 8, 9, 0, 1, 2, 4],
+/** Places of the others, from my left around the table to my right: x (0 left edge, 1 right edge) and depth (0 far, 1 near). */
+const PLACES: Record<number, [number, number][]> = {
+  1: [[0.5, 0.3]],
+  2: [[0.12, 0.5], [0.88, 0.5]],
+  3: [[0, 0.9], [0.5, 0], [1, 0.9]],
+  4: [[0, 1], [0.3, 0.08], [0.7, 0.08], [1, 1]],
+  5: [[0, 1], [0.2, 0.2], [0.5, 0], [0.8, 0.2], [1, 1]],
+  6: [[0, 1], [0.08, 0.36], [0.36, 0], [0.64, 0], [0.92, 0.36], [1, 1]],
+  7: [[0, 1], [0.05, 0.37], [0.26, 0.04], [0.5, 0], [0.74, 0.04], [0.95, 0.37], [1, 1]],
 }
-const BACK = [9, 0, 1]
-/** Portrait size by number of players, for a phone (374 px). */
-const AVATAR: Record<number, number> = { 2: 72, 3: 62, 4: 60, 5: 54, 6: 50, 7: 44, 8: 42 }
+/** Portrait size by number of others, for a phone (374 px). */
+const AVATAR = [70, 70, 66, 64, 58, 54, 46, 42]
 /** Height of a name plate; it covers the lower part of the portrait a little. */
 const PLATE_H = 34
-const FRONT = ACTIVE_SEATS[5].top / 100
-const REAR = ACTIVE_SEATS[0].top / 100
+/** My portrait, in the line between table and hand. */
+export const MY_AVATAR = 54
+/** Height of that line. */
+export const BAR_H = 58
+const BAR_TOP = 6
 
 export type SeatSpot = { x: number; y: number }
 export type GoLayout = {
-  img: { left: number; top: number; w: number; h: number }
-  /** Me first, then clockwise (= from the left over the top to the right). */
+  /** Me first, then clockwise (= from my left around the table to my right). */
   seats: SeatSpot[]
   avatar: number
-  myAvatar: number
   plateW: number
   /** How far the name plates reach over the portraits. */
   overlap: number
@@ -40,75 +39,32 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 
 /** `n`: players including me. `ratio`: card height / width. */
 export function layoutGo(W: number, H: number, n: number, ratio: number): GoLayout {
-  const count = clamp(n, 2, 8)
-  const low = H < 280
+  const others = clamp(n - 1, 1, 7)
+  const low = H < 330
   const overlap = low ? 18 : 8
-  const scale = clamp(Math.min(W / 374, H / 340), 0.72, 1.5)
-  const avatar = Math.round(Math.min(AVATAR[count] * scale, low ? 42 : 120))
-  const plateW = Math.round((count >= 7 ? 56 : count >= 3 ? 62 : 76) * clamp(scale, 0.95, 1.3))
+  const scale = clamp(Math.min(W / 374, H / 420), 0.66, 1.4)
+  const avatar = Math.round(AVATAR[others] * scale)
+  const plateW = Math.round((others >= 6 ? 56 : others >= 2 ? 64 : 78) * clamp(scale, 0.95, 1.25))
   const half = Math.max(avatar, plateW) / 2
-  const tokenBelow = avatar / 2 + PLATE_H - overlap
-  // Room above for the sign with a player's last move, below for the clock around my portrait.
-  const highest = (low ? 12 : 20) + avatar / 2
-  const myAvatar = Math.round(Math.min(avatar, 58 * scale))
-  const lowest = H - myAvatar / 2 - (low ? 10 : 14)
+  const below = avatar / 2 + PLATE_H - overlap
+  const token = avatar / 2 + below
 
-  // The scene as large as needed for the ring of stumps to fill the height, without losing those at the sides.
-  const w = Math.max(H / 1.5, clamp((lowest - highest) / (FRONT - REAR) / 1.5, W / 0.95, W * 1.16))
-  const h = w * 1.5
-  const spare = lowest - highest - (FRONT - REAR) * h
-  const imgTop = clamp(spare > 0 ? highest + spare / 2 - REAR * h : lowest - FRONT * h, H - h, 0)
-  const stump = (i: number) => ({ x: (W - w) / 2 + (ACTIVE_SEATS[i].left / 100) * w, y: imgTop + (ACTIVE_SEATS[i].top / 100) * h })
+  const top = (low ? 14 : 24) + avatar / 2 // room for the fan of cards and the sign with the last move
+  // The players need so much height: one row, or a horseshoe of two or three.
+  const rows = others >= 6 ? 2.6 : others >= 4 ? 1.85 : others === 3 ? 1.45 : 1
+  const cardW = Math.max(40, Math.min(126, W * 0.285, (H - (top - avatar / 2) - rows * token - 22) / ratio))
+  const cardH = cardW * ratio
+  const bottom = low ? 8 : 14
+  const free = H - bottom - cardH
+  // On tall screens the cards don't stick to the lower edge.
+  const lift = clamp((free - rows * token - 60) * 0.25, 0, 50)
+  const y = H - bottom - cardH / 2 - lift
+  const near = Math.max(top, free - lift - 8 - below)
 
-  const me = { x: W / 2, y: Math.min(lowest, stump(5).y) }
-  const below = me.y - myAvatar / 2 - 14
-
-  const ids = SEATS[count].slice(1)
-  const seats = ids.map(i => {
-    const s = stump(i)
-    return BACK.includes(i) ? { x: s.x, y: Math.max(s.y, highest) } : { x: s.x < W / 2 ? half + 3 : W - half - 3, y: s.y }
-  })
-  // Players on the same side keep clear of each other and of both edges.
-  const tokenH = avatar / 2 + tokenBelow + 5
-  for (const side of [0, 1]) {
-    const column = ids.map((_, k) => seats[k]).filter((s, k) => !BACK.includes(ids[k]) && (s.x > W / 2 ? 1 : 0) === side).sort((a, b) => a.y - b.y)
-    let max = H - tokenBelow - 3
-    for (const s of [...column].reverse()) {
-      s.y = Math.min(s.y, max)
-      max = s.y - tokenH
-    }
-    let min = highest
-    for (const s of column) {
-      s.y = Math.max(s.y, min)
-      min = s.y + tokenH
-    }
-  }
-
-  // Cards: between the players on the left and right, below those at the back.
-  const back = seats.filter((_, k) => BACK.includes(ids[k]))
-  const sides = seats.filter((_, k) => !BACK.includes(ids[k]))
-  const room = sides.length > 0 ? W - 2 * (2 * half + 3) - 11 : W - 24
-  const target = Math.min(w * 0.23, room / 3.16)
-  const above = () => Math.max(12, ...back.map(s => s.y + tokenBelow + 5))
-  const missing = Math.max(0, target * ratio - (below - above()))
-  for (const s of back) s.y = Math.max(highest, s.y - missing)
-  const cardW = Math.min(target, (below - above()) / ratio)
-  const ch = cardW * ratio
-  const y = clamp(imgTop + ((FRONT + REAR) / 2) * h, above() + ch / 2, below - ch / 2)
-
-  // Back towards their stumps, as far as the cards allow.
-  for (const [k, s] of seats.entries()) {
-    if (BACK.includes(ids[k])) continue
-    const beside = s.y + tokenBelow > y - ch / 2 && s.y - avatar / 2 < y + ch / 2
-    const limit = beside ? W / 2 - (cardW * 3.16) / 2 - half - 5 : W / 2
-    const x = clamp(Math.min(stump(ids[k]).x, W - stump(ids[k]).x), half + 3, Math.max(half + 3, limit))
-    s.x = s.x < W / 2 ? x : W - x
-  }
-
+  const seats = PLACES[others].map(([x, depth]) => ({ x: half + 3 + x * (W - 2 * half - 6), y: top + depth * (near - top) }))
   return {
-    img: { left: (W - w) / 2, top: imgTop, w, h },
-    seats: [me, ...seats],
-    avatar, myAvatar, plateW, overlap,
+    seats: [{ x: 6 + MY_AVATAR / 2 + 4, y: H + BAR_TOP + BAR_H / 2 }, ...seats],
+    avatar, plateW, overlap,
     middle: { x: W / 2, y, cardW },
   }
 }

@@ -25,15 +25,16 @@ function ThrownCard({ p, width }: { p: Placed; width: number }) {
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || !animationsEnabled() || reducedMotion()) return
-    const start = source.split('|').map(n => document.querySelector(`[data-go="${n}"]`)?.getBoundingClientRect()).find(r => r && r.width > 0)
+    const place = source.split('|').map(n => document.querySelector<HTMLElement>(`[data-go="${n}"]`)).find(x => x && x.offsetWidth > 0)
+    const start = place?.getBoundingClientRect()
     const home = el.parentElement!.getBoundingClientRect()
-    if (!start) return
+    if (!place || !start) return
     const seat = source.startsWith('seat')
     const dx = start.left + start.width / 2 - (home.left + home.width / 2)
     const dy = start.top + start.height / 2 - (home.top + home.height / 2)
-    const scale = seat ? 0.4 : start.width / home.width
+    const scale = seat ? 0.4 : place.offsetWidth / home.width
     const timing = { duration: MOVE_MS, delay, fill: 'backwards' as const }
-    const move = el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(${taken ? 0 : -25}deg)` }, { transform: rest }], { ...timing, easing: GLIDE })
+    const move = el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(${taken ? 0 : seat ? -25 : Number(place.dataset.angle ?? 0)}deg)` }, { transform: rest }], { ...timing, easing: GLIDE })
     const show = seat ? el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1 }], timing) : null
     const lift = el.firstElementChild!.animate([{ scale: '1' }, { scale: '1.16' }, { scale: '1' }], { duration: MOVE_MS, delay, easing: 'ease-in-out' })
     return () => {
@@ -119,9 +120,9 @@ export default function Showdown({ view, nameOf, cardWidth }: { view: RoundView;
         })}
       </div>
       <span
-        className="go-stamp absolute top-full whitespace-nowrap font-[family-name:var(--font-display)] font-black leading-none text-white"
+        className="go-stamp absolute top-full z-10 whitespace-nowrap font-[family-name:var(--font-display)] font-black leading-none text-white"
         style={{
-          fontSize: cardWidth * 0.52, marginTop: cardWidth * (several ? 0.1 : 0.14), animationDelay: `${THROW_MS - 250}ms`,
+          fontSize: cardWidth * 0.52, marginTop: cardWidth * (several ? 0.1 : -0.42), animationDelay: `${THROW_MS - 250}ms`,
           textShadow: `0 0 14px ${r.reason === 'feuer' ? '#FF5A00' : '#D99A00'}, 0 0 4px #000, 0 3px 0 ${r.reason === 'feuer' ? '#8E1B00' : '#6B4600'}`,
         }}
       >

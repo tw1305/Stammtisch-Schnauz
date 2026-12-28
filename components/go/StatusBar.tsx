@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { TURN_MS } from '@/lib/go/rules'
+import { BAR_H } from '@/lib/go/table-layout'
 import type { Headline } from './headline'
 import { clockColor, useSeconds } from './useSeconds'
 
@@ -12,7 +13,7 @@ function MyClock({ deadline, pausedLeft }: { deadline: number | null; pausedLeft
   if (left === null) return null
   return (
     <span
-      className={`flex h-9 min-w-[52px] items-center justify-center rounded-full px-2 text-xl font-black leading-none tabular-nums text-white shadow ${pausedLeft === null && left <= 10 ? 'go-hurry' : ''}`}
+      className={`flex h-9 min-w-[50px] items-center justify-center rounded-full px-1.5 text-xl font-black leading-none tabular-nums text-white shadow ${pausedLeft === null && left <= 10 ? 'go-hurry' : ''}`}
       style={{ background: clockColor(left) }}
       role="timer"
       aria-label={`Noch ${left} Sekunden`}
@@ -34,12 +35,14 @@ function ClockStrip({ deadline }: { deadline: number }) {
   return <span ref={ref} aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1.5 origin-left transition-colors duration-500" style={{ background: clockColor(left ?? 30) }} />
 }
 
-export const STATUS_H = 58
-
 type Props = {
   action: Headline | null
   /** Set when it's my move: what I'm asked to do. The last action then follows below in its colour. */
   prompt: string | null
+  /** Next step, e.g. of a swap. */
+  hint: string | null
+  /** Why what I have just tried isn't possible right now. */
+  blocked: string | null
   paused: boolean
   value: string | null
   lives?: React.ReactNode
@@ -48,28 +51,33 @@ type Props = {
   pauseButton: React.ReactNode
 }
 
-/** Bar right below the table: what is happening, in the colour of the move, with my clock and my cards' value. */
-export default function StatusBar({ action, prompt, paused, value, lives, deadline, pausedLeft, pauseButton }: Props) {
+/** Bar between table and hand: what is happening, in the colour of the move, with my clock and my cards' value. */
+export default function StatusBar({ action, prompt, hint, blocked, paused, value, lives, deadline, pausedLeft, pauseButton }: Props) {
   const mine = prompt !== null
+  const note = hint ?? (paused ? 'Pause' : null)
   return (
     <div
-      className={`relative flex items-center gap-2 overflow-hidden rounded-2xl border-2 pl-3 pr-1.5 shadow-md transition-colors duration-300 ${mine ? 'border-[#1E7A35] bg-[#F3FBEF] pb-1.5' : 'border-white/70 text-white'}`}
-      style={{ height: STATUS_H, background: mine ? undefined : (action?.color ?? '#5A4A30') }}
+      className={`relative flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-left rounded-2xl border-2 pl-3 pr-1.5 shadow-lg transition-colors duration-300 ${mine ? 'border-[#1E7A35] bg-[#F3FBEF] pb-1.5' : 'border-white/70 text-white'}`}
+      style={{ height: BAR_H, background: mine ? undefined : (action?.color ?? '#5A4A30') }}
     >
       <div className="min-w-0 flex-1" role="status" aria-live="polite">
-        {mine ? (
+        {blocked ? (
+          <p className={`line-clamp-2 text-[13px] font-bold leading-tight ${mine ? 'text-[#A3192B]' : ''}`}>{blocked}</p>
+        ) : mine ? (
           <>
-            <p className="truncate text-lg font-extrabold leading-tight text-[#1E7A35]">{paused ? 'Pause' : prompt}</p>
-            {action && (
-              <p key={action.seq} className="go-announce w-fit max-w-full truncate rounded-full px-2 py-[2px] text-[11px] font-bold leading-none text-white" style={{ background: action.color }}>
-                {action.text}
-              </p>
-            )}
+            <p className="truncate text-[17px] font-extrabold leading-tight text-[#1E7A35] max-[379px]:text-[15px]">{prompt}</p>
+            {note
+              ? <p className="truncate text-xs font-bold leading-tight text-[#23201A]">{note}</p>
+              : action && (
+                <p key={action.seq} className="go-announce w-fit max-w-full truncate rounded-full px-2 py-[2px] text-[11px] font-bold leading-none text-white" style={{ background: action.color }}>
+                  {action.text}
+                </p>
+              )}
           </>
         ) : (
           <div key={action?.seq} className="go-announce">
-            <p className="line-clamp-2 text-base font-extrabold leading-tight">{action?.text}</p>
-            {(paused || action?.sub) && <p className="mt-0.5 truncate text-xs font-semibold leading-tight text-white/90">{paused ? 'Pause' : action?.sub}</p>}
+            <p className="line-clamp-2 text-[15px] font-extrabold leading-tight">{action?.text}</p>
+            {(note || action?.sub) && <p className="mt-0.5 truncate text-xs font-semibold leading-tight text-white/90">{note ?? action?.sub}</p>}
           </div>
         )}
       </div>

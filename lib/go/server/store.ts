@@ -29,6 +29,8 @@ export type GoTable = {
     paused?: { by: string; at: number } | null
     /** Ids of the latest commands. */
     recent: string[]
+    /** Round that was running when the table was closed; only for finding out later what happened. */
+    aborted?: RoundState | null
     /** Id of the last round written to the statistics. */
     recorded: string | null
   }
